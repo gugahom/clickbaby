@@ -213,8 +213,12 @@ function FormularioDoCaso({
       hora,
       nascimento: temSegundoHorario ? nascimento : '',
       observacao,
-      clickHome: clickHome && !ehEvento && !ehNewborn,
-      fotolivro: fotolivro && !ehEvento && !ehNewborn,
+      // DESMARCAR TIRA (30/11/2026): no "Editar caso" o que vai ao banco é o
+      // estado da caixa, e falso dispensa o adicional. Por isso o EVENTO e o
+      // NEWBORN, que não mostram as caixas, mandam o que o caso já tinha — e o
+      // Foto/Livro do pacote vai marcado, porque é assim que ele aparece.
+      clickHome: ehParto ? clickHome : (caso?.clickHome ?? false),
+      fotolivro: ehParto ? fotolivro || livroNoPacote : (caso?.temFotolivro ?? false),
       termo,
       venda: venda?.mudanca ?? undefined,
     }
@@ -378,20 +382,38 @@ function FormularioDoCaso({
         <div className="space-y-3">
           {!ehEvento && !ehNewborn && (
             <div className="grid gap-2 sm:grid-cols-2">
+              {/* OS DOIS SAEM TAMBÉM (30/11/2026, pedido do gestor: "a gente fazer
+                  também os downgrades do pacote, quando tem uma desistência"). Até
+                  aqui a caixa ficava presa depois de marcada; desmarcar agora
+                  dispensa a etapa ao salvar, e a linha de ajuda diz isso antes. */}
               <Marcador
                 rotulo="New Born"
                 marcado={clickHome}
-                travado={caso?.clickHome === true}
+                travado={false}
                 aoMudar={setClickHome}
-                ajuda={caso?.clickHome ? 'Já no caso — dispense na seção.' : 'Click Home vendido junto'}
+                aviso={caso?.clickHome === true && !clickHome}
+                ajuda={
+                  caso?.clickHome === true
+                    ? clickHome
+                      ? 'No caso — desmarque se a família desistiu.'
+                      : 'Ao salvar, o New Born sai do caso.'
+                    : 'Click Home vendido junto'
+                }
               />
               <Marcador
                 rotulo="Foto/Livro"
                 marcado={fotolivro || livroNoPacote}
-                travado={caso?.temFotolivro === true || livroNoPacote}
+                travado={livroNoPacote}
                 aoMudar={setFotolivro}
+                aviso={caso?.temFotolivro === true && !fotolivro && !livroNoPacote}
                 ajuda={
-                  livroNoPacote ? 'Já vem no pacote.' : caso?.temFotolivro ? 'Já no caso — dispense na seção.' : 'Fotolivro vendido junto'
+                  livroNoPacote
+                    ? 'Já vem no pacote — para tirar, troque o pacote.'
+                    : caso?.temFotolivro === true
+                      ? fotolivro
+                        ? 'No caso — desmarque se a família desistiu.'
+                        : 'Ao salvar, o Foto/Livro sai do caso.'
+                      : 'Fotolivro vendido junto'
                 }
               />
             </div>
@@ -486,15 +508,24 @@ function Marcador({
   travado,
   aoMudar,
   ajuda,
+  aviso = false,
 }: {
   rotulo: string
   marcado: boolean
   travado: boolean
   aoMudar: (v: boolean) => void
   ajuda: string
+  /** Desmarcado num caso que o tinha: ao salvar, o adicional sai. */
+  aviso?: boolean
 }) {
   return (
-    <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-border px-3 py-1.5">
+    <label
+      className={clsx(
+        'flex min-h-11 items-center gap-3 rounded-xl border px-3 py-1.5',
+        travado ? 'cursor-default' : 'cursor-pointer',
+        aviso ? 'border-atencao/60 bg-atencao/10' : 'border-border',
+      )}
+    >
       <input
         type="checkbox"
         checked={marcado}
@@ -504,7 +535,9 @@ function Marcador({
       />
       <span className="min-w-0 text-sm leading-tight">
         <span className="block font-semibold text-foreground">{rotulo}</span>
-        <span className="block text-xs text-muted-foreground">{ajuda}</span>
+        <span className={clsx('block text-xs', aviso ? 'font-semibold text-atencao-tinta' : 'text-muted-foreground')}>
+          {ajuda}
+        </span>
       </span>
     </label>
   )
