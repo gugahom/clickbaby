@@ -425,7 +425,7 @@ mover_fase_de_campo(p_caso_etapa_id, p_fase)     -- só entrada e nascimento; qu
 
 -- caso
 criar_caso(p_mae_nome, p_bebe_nome, p_pacote_id, p_maternidade_id, p_previsao_em, p_click_home) -- pelo calendário; tela Comercial (24/11/2026; antes adm)
-editar_caso(p_caso_id, p_mae_nome, p_bebe_nome, p_pacote_id, p_maternidade_id, p_previsao_em, p_click_home) -- idem; o Google acompanha (30/09/2026)
+editar_caso(p_caso_id, p_mae_nome, p_bebe_nome, p_pacote_id, p_maternidade_id, p_previsao_em, p_click_home) -- idem; o Google acompanha (30/09/2026); desmarcar New Born/Foto/Livro dispensa (30/11/2026)
 registrar_termo(p_caso_id, p_termo)              -- termo de uso de imagem; atendimento/adm
 registrar_avaliacao(p_caso_id)                   -- avaliação da família; atendimento/adm
 mover_para_uti(p_caso_id) / retornar_da_uti(p_caso_id)  -- congela o SLA
@@ -2899,6 +2899,16 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
   partes separadas por `<br>`). A lista de marcações tem espelho nos dois lados.
   **"COR NA AGENDA" SAIU** do detalhe e do cartão de hover no mesmo dia (pedido do gestor): a
   cor continua no item e na pílula, que é onde ela se lê.
+  **O "EDITAR CASO" TAMBÉM TIRA O NEW BORN E O FOTO/LIVRO** (30/11/2026, pedido do gestor:
+  "fazer também os downgrades do pacote, quando tem uma desistência", migration
+  `20261130120001`). Até aqui as duas caixas só MARCAVAM e ficavam presas ("dispense na
+  seção"). Agora desmarcar e salvar DISPENSA a etapa (motivo "Desistência do …") e, no New Born,
+  desliga `casos.click_home` — o "+ NEW BORN" some do título do Google pela trigger de sempre.
+  Marcar de novo REABRE a mesma etapa dispensada, sem criar outra. O que já foi ENTREGUE
+  (etapa concluída) não sai, e o Foto/Livro do MASTER + ÁLBUM não sai só desmarcando: o
+  downgrade é trocar o pacote e então desmarcar. O New Born "está no caso" pela marca OU pela
+  etapa aberta (a venda do modo comercial cria a etapa sem a marca). Desmarcada uma caixa que o
+  caso tinha, a linha fica âmbar dizendo "Ao salvar, … sai do caso".
   **O FORMULÁRIO ABRE LARGO, EM DUAS COLUNAS** (30/09/2026, pedido do gestor: "não gosto de ele
   ficar extenso verticalmente e ter que ter scroll"): `Dialogo` ganhou `largo`; à esquerda o que
   é o título do evento e a prévia do Google, à direita adicionais, termo e observações. E o

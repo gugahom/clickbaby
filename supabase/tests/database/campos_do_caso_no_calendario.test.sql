@@ -9,7 +9,7 @@
 --   F5 — o sync recebe os campos novos.
 
 begin;
-select plan(11);
+select plan(12);
 
 insert into auth.users (id, email, aud, role, created_at, updated_at)
 values (gen_random_uuid(), 'gestao.cp@clickbaby.test', 'authenticated', 'authenticated', now(), now());
@@ -86,15 +86,21 @@ select public.editar_caso(pg_temp.caso('EDITAR CAMPOS'), 'Editar Campos', null, 
 select pg_temp.sair();
 
 select is(
-  (select payload -> 'campos' from public.eventos where caso_id = pg_temp.caso('EDITAR CAMPOS') and tipo = 'caso_editado'),
+  (select payload -> 'campos' from public.eventos where caso_id = pg_temp.caso('EDITAR CAMPOS') and tipo = 'caso_editado'
+      and payload -> 'campos' ? 'cesarea_em'),
   '["cesarea_em", "observacao_calendar", "fotolivro"]'::jsonb,
   'F3: o histórico diz quais campos mudaram'
 );
 select ok(
-  (select payload::text not like '%CPF%' from public.eventos where caso_id = pg_temp.caso('EDITAR CAMPOS') and tipo = 'caso_editado'),
+  (select bool_and(payload::text not like '%CPF%') from public.eventos where caso_id = pg_temp.caso('EDITAR CAMPOS') and tipo = 'caso_editado'),
   'F3: e não guarda o texto das observações'
 );
-select is(pg_temp.livros('EDITAR CAMPOS'), 1, 'F3: desmarcar o Foto/Livro aqui não desfaz a etapa');
+select is(pg_temp.livros('EDITAR CAMPOS'), 1, 'F3: desmarcar o Foto/Livro não apaga a etapa');
+select is(
+  (select status::text from public.caso_etapas where caso_id = pg_temp.caso('EDITAR CAMPOS') and tipo = 'album'),
+  'dispensada',
+  'F3: desde 30/11/2026, desmarcar dispensa (desistência do adicional)'
+);
 
 
 -- =============================================================================

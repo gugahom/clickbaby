@@ -379,8 +379,12 @@ export interface CasoEditavel {
   /** O nascimento previsto (a coluna `cesarea_em`). */
   cesareaEm: string | null
   observacao: string | null
+  /**
+   * O New Born está no caso: pela marca (o "+ NEW BORN" do título) ou pela etapa
+   * aberta, que também nasce da venda no modo comercial do relatório.
+   */
   clickHome: boolean
-  /** O caso já tem a etapa de Foto/Livro (do pacote ou vendida à parte). */
+  /** O caso tem o Foto/Livro (do pacote ou vendido à parte), sem contar o dispensado. */
   temFotolivro: boolean
   /**
    * O que foi vendido junto com o pacote e ainda vale (26/10/2026): New Born e
@@ -432,8 +436,8 @@ export function useCasoEditavel(casoId: string | null) {
         semHora: data.previsao_sem_hora,
         cesareaEm: data.cesarea_em,
         observacao: data.observacao_calendar,
-        clickHome: data.click_home,
-        temFotolivro: data.etapas.some((e) => e.tipo === 'album'),
+        clickHome: data.click_home || data.etapas.some((e) => e.tipo === 'click_home' && e.status !== 'dispensada'),
+        temFotolivro: data.etapas.some((e) => e.tipo === 'album' && e.status !== 'dispensada'),
         adicionais: adicionaisDoCaso(data.etapas, data.pacote?.nome ?? null),
         criadoPeloSistema: data.criado_por !== null,
         noGoogle: data.google_calendar_event_id !== null || data.google_pendente,
