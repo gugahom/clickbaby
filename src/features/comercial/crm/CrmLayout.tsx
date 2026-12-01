@@ -70,6 +70,7 @@ export function CrmLayout() {
     return v === 'meus' || v === 'equipe' ? v : null
   })
   const [recolhida, setRecolhida] = useState(() => ler(CHAVE_BARRA) === '1')
+  const [espiando, setEspiando] = useState(false)
   const [menuAberto, setMenuAberto] = useState(false)
   const [paleta, setPaleta] = useState(false)
   const [novo, setNovo] = useState(false)
@@ -137,14 +138,17 @@ export function CrmLayout() {
 
   const contagens = useMemo(
     () => ({
-      '': visiveis.filter((l) => grupoDoHoje(l, hoje) !== null).length,
-      leads: visiveis.filter(estaAberto).length,
+      // A fila de hoje mora na página de Leads desde 01/12/2026: o número ao
+      // lado dela é o do que pede gesto hoje.
+      leads: visiveis.filter((l) => grupoDoHoje(l, hoje) !== null).length,
     }),
     [visiveis, hoje],
   )
 
   const pagina = paginaDoCaminho(pathname)
-  const mostrarEscopo = Boolean(pagina && !pagina.emBreve && pagina.id !== 'configuracoes')
+  // A lente Meus · Equipe é das listas. O Início tem o filtro de vendedor dele, e
+  // as páginas de Ajustes não são de carteira.
+  const mostrarEscopo = Boolean(pagina && !pagina.emBreve && !['', 'configuracoes', 'importar', 'metas'].includes(pagina.id))
 
   const ctx: ContextoDoCrm = {
     leads,
@@ -165,16 +169,38 @@ export function CrmLayout() {
   return (
     <CrmContexto.Provider value={ctx}>
       <div className="flex h-full bg-background text-foreground">
+        {/* RECOLHIDA, ELA ABRE POR CIMA no ponteiro ou no foco (01/12/2026, pedido do
+            gestor: "como no quadro"): a largura reservada continua a estreita, e quem
+            cresce é a barra, sobre o conteúdo — empurrar recalcularia a página a cada
+            passagem do mouse. O botão do rodapé continua FIXANDO a barra aberta. */}
         <aside
           aria-label="CRM"
+          onPointerEnter={(e) => {
+            if (recolhida && e.pointerType === 'mouse') setEspiando(true)
+          }}
+          onPointerLeave={() => setEspiando(false)}
+          onFocus={() => {
+            if (recolhida) setEspiando(true)
+          }}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setEspiando(false)
+          }}
           className={clsx(
-            'superficie-barra hidden flex-shrink-0 transition-[width] duration-[260ms] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none md:block',
+            'relative z-40 hidden flex-shrink-0 transition-[width] duration-[260ms] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none md:block',
             recolhida ? 'w-[4.25rem]' : 'w-[17rem]',
           )}
         >
+          <div
+            className={clsx(
+              'superficie-barra absolute inset-y-0 left-0 transition-[width] duration-[260ms] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none',
+              recolhida && !espiando ? 'w-[4.25rem]' : 'w-[17rem]',
+              recolhida && espiando && 'shadow-cartao-alto',
+            )}
+          >
           <BarraDoCrm
             modo="trilho"
-            recolhida={recolhida}
+            recolhida={recolhida && !espiando}
+            fixa={!recolhida}
             contagens={contagens}
             onAlternar={() => {
               setRecolhida((r) => {
@@ -184,6 +210,7 @@ export function CrmLayout() {
             }}
             onFechar={() => undefined}
           />
+          </div>
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">

@@ -2479,6 +2479,16 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
   * **O DESEMPENHO** (`desempenho_do_comercial`): por pessoa e dia, o vendido (linhas de
     `vendas_do_caso` lançadas no dia — **a venda conta para quem a LANÇOU**, que no CRM é quem
     apertou "Fechou"), os casos com venda e os contatos registrados. Soma do banco.
+  * **NA TELA** (`paginas/InicioDoCrm.tsx`, o desenho do gestor): quatro cartões que levam às
+    visões de Leads (Para hoje, Urgente, Atenção, Recorrentes), a meta da semana e a do time, a
+    semana dia a dia (vendido e contatos, com setas para as semanas de antes) e o RANKING do time
+    com período e métrica. Quem vende vê o seu; a GESTÃO (tela Equipe) vê o geral e filtra por
+    vendedor — tocar numa pessoa do ranking põe o Início nela. **A FILA DE HOJE SAIU DO INÍCIO**
+    (decisão do usuário): é a primeira visão da página de Leads, "Para hoje" (`FilaDeHoje`), com o
+    grupo novo "Recorrentes". O lead com lembrete marcado e ainda não vencido SAI da fila até o
+    dia dele, e não conta como "sem próximo passo". As metas se definem em Ajustes → **Metas**
+    (`MetasDoCrm`). E a barra do CRM, recolhida, ABRE POR CIMA no mouse, como a do Quadro; o
+    botão do rodapé fixa ou recolhe.
 - **A TELA COMERCIAL** (01/10/2026, migrations `20261001001602` e `20261001001607`) é a sétima,
   do padrão dos papéis `comercial` e `gestao`. **Desde 01/10/2026 (migration
   `20261001143922`) ela abre o RELATÓRIO EXTERNO INTEIRO** — `exigir_operacao` aceita a tela

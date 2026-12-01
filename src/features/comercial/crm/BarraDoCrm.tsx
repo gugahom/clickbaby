@@ -35,12 +35,15 @@ import { GRUPOS_DO_CRM, caminhoDaPagina, type PaginaDoCrm } from './navegacao'
 export function BarraDoCrm({
   modo,
   recolhida,
+  fixa,
   onAlternar,
   onFechar,
   contagens,
 }: {
   modo: 'trilho' | 'gaveta'
   recolhida: boolean
+  /** Aberta por escolha (o botão), e não só espiada pelo mouse. Sem ela, vale o contrário de `recolhida`. */
+  fixa?: boolean
   onAlternar: () => void
   onFechar: () => void
   /** O número ao lado de cada página, por id. */
@@ -81,7 +84,7 @@ export function BarraDoCrm({
         ))}
       </nav>
 
-      <Conta estreita={estreita} modo={modo} onAlternar={onAlternar} />
+      <Conta estreita={estreita} fixa={fixa ?? !estreita} modo={modo} onAlternar={onAlternar} />
     </div>
   )
 }
@@ -236,7 +239,18 @@ function Marca({ estreita, modo, onFechar }: { estreita: boolean; modo: 'trilho'
 }
 
 /** Quem está logado, o menu da conta e o botão de recolher. */
-function Conta({ estreita, modo, onAlternar }: { estreita: boolean; modo: 'trilho' | 'gaveta'; onAlternar: () => void }) {
+function Conta({
+  estreita,
+  fixa,
+  modo,
+  onAlternar,
+}: {
+  estreita: boolean
+  /** A barra está presa aberta — o botão a recolhe; senão, o botão a fixa (mesmo espiada pelo mouse). */
+  fixa: boolean
+  modo: 'trilho' | 'gaveta'
+  onAlternar: () => void
+}) {
   const { pessoa, sair } = useAuth()
   const navegar = useNavigate()
   const { data: foto } = useUrlDaFoto(pessoa?.fotoPath)
@@ -247,12 +261,12 @@ function Conta({ estreita, modo, onAlternar }: { estreita: boolean; modo: 'trilh
       <button
         type="button"
         onClick={onAlternar}
-        aria-label={estreita ? 'Abrir a barra lateral' : 'Recolher a barra lateral'}
-        aria-expanded={!estreita}
-        title={estreita ? 'Abrir a barra' : 'Recolher a barra'}
+        aria-label={fixa ? 'Recolher a barra lateral' : 'Fixar a barra lateral aberta'}
+        aria-pressed={fixa}
+        title={fixa ? 'Recolher a barra (ela abre ao passar o mouse)' : 'Fixar a barra aberta'}
         className="grid size-9 flex-shrink-0 place-items-center rounded-lg text-white/55 transition-colors outline-none hover:bg-white/8 hover:text-white focus-visible:ring-2 focus-visible:ring-white/60"
       >
-        {estreita ? <IconeExpandir className="size-[18px]" /> : <IconeRecolher className="size-[18px]" />}
+        {fixa ? <IconeRecolher className="size-[18px]" /> : <IconeExpandir className="size-[18px]" />}
       </button>
     ) : null
 

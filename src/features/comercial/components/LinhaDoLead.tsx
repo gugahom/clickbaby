@@ -10,7 +10,7 @@ import {
   textoDoPrazo,
   type Lead,
 } from '../lib/leads'
-import { ContagemDoPrazo, PilulaRetorno, PilulaSituacao } from './Pilulas'
+import { ContagemDoPrazo, PilulaLembrete, PilulaRetorno, PilulaSituacao } from './Pilulas'
 
 /**
  * UMA FAMÍLIA NA FILA. Tocar no nome abre a ficha; os dois botões da direita
@@ -83,11 +83,15 @@ export function LinhaDoLead({
 
       {aberto && (
         <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
-          {lead.proximoRetornoEm && (
+          {lead.proximoRetornoEm ? (
             <span className="mr-auto sm:mr-1">
               <PilulaRetorno quando={lead.proximoRetornoEm} hoje={hoje} />
             </span>
-          )}
+          ) : lead.proximoLembreteEm ? (
+            <span className="mr-auto sm:mr-1">
+              <PilulaLembrete lead={lead} hoje={hoje} />
+            </span>
+          ) : null}
           <a
             href={linkDoWhatsapp(lead.telefone)}
             target="_blank"

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import {
   IconeAjustes,
+  IconeAlvo,
   IconeCalendario,
   IconeCasa,
   IconeCifrao,
@@ -155,6 +156,8 @@ export const GRUPOS_DO_CRM: GrupoDoCrm[] = [
     rotulo: 'Ajustes',
     paginas: [
       { id: 'configuracoes', rotulo: 'Distribuição', Icone: IconeAjustes },
+      // A meta semanal em R$, de cada vendedor e do time (01/12/2026).
+      { id: 'metas', rotulo: 'Metas', Icone: IconeAlvo },
       // A planilha PAINEL DE VENDAS para dentro do CRM (01/12/2026, fase A3).
       { id: 'importar', rotulo: 'Importar planilha', Icone: IconeImportar },
     ],

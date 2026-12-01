@@ -25,7 +25,7 @@ import { Link } from 'react-router'
 import { useCasoEditavel } from '@/features/calendario/api/useCalendario'
 import { emBrasilia } from '@/features/calendario/lib/datas'
 import { DialogoLead } from './DialogoLead'
-import { ContagemDoPrazo, PilulaPrioridade, PilulaRetorno, PilulaSituacao } from './Pilulas'
+import { ContagemDoPrazo, PilulaLembrete, PilulaPrioridade, PilulaRetorno, PilulaSituacao } from './Pilulas'
 import { ReguaDoPrazo } from './ReguaDoPrazo'
 
 type Gesto = 'retorno' | 'passar' | 'perdido' | 'ganho' | 'reabrir' | 'editar'
@@ -258,6 +258,32 @@ function Campo({ rotulo, children }: { rotulo: string; children: ReactNode }) {
  * a planilha deixava sumir.
  */
 function ProximoPasso({ lead, hoje, onAgendar }: { lead: Lead; hoje: string; onAgendar: () => void }) {
+  // Sem retorno, mas já tocado: o próximo passo é o LEMBRETE DE 10 DIAS
+  // (01/12/2026). O lead novo continua pedindo o primeiro contato.
+  if (!lead.proximoRetornoEm && lead.proximoLembreteEm && lead.situacao !== 'novo') {
+    return (
+      <div
+        className={clsx(
+          'flex flex-wrap items-center gap-3 rounded-cartao border px-4 py-3',
+          lead.lembreteVencido ? 'border-marca/40 bg-marca-suave' : 'border-border bg-muted/60',
+        )}
+      >
+        <PilulaLembrete lead={lead} hoje={hoje} />
+        <p className="min-w-0 flex-1 text-sm">
+          {lead.lembreteVencido
+            ? 'Dez dias sem contato — mande uma mensagem para a família.'
+            : 'Sem retorno marcado: o lead volta à fila a cada 10 dias sem contato.'}
+        </p>
+        <button
+          type="button"
+          onClick={onAgendar}
+          className="min-h-10 rounded-full border border-border bg-card px-3.5 text-sm font-semibold hover:bg-muted"
+        >
+          Agendar retorno
+        </button>
+      </div>
+    )
+  }
   if (!lead.proximoRetornoEm) {
     return (
       <div className="flex flex-wrap items-center gap-3 rounded-cartao border border-atencao/40 bg-atencao/10 px-4 py-3">

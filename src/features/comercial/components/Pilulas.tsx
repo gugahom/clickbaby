@@ -6,6 +6,7 @@ import {
   ROTULO_SITUACAO,
   dataHoraCurta,
   diaDoInstante,
+  textoDoLembrete,
   type Lead,
   type Prioridade,
 } from '../lib/leads'
@@ -146,6 +147,28 @@ export function PilulaPrazo({ lead }: { lead: Lead }) {
       title={`${ROTULO_PRIORIDADE[lead.prioridade]} — ${DESCRICAO_PRIORIDADE[lead.prioridade]}`}
     >
       {texto}
+    </span>
+  )
+}
+
+/**
+ * O LEMBRETE DE 10 DIAS (01/12/2026, o "recorrentes" do gestor): quando não há
+ * retorno marcado, é ele o próximo passo do lead. Vencido, fica sólido na cor da
+ * marca — pede a mensagem hoje; antes disso, tingido, só informa o dia.
+ */
+export function PilulaLembrete({ lead, hoje }: { lead: Lead; hoje: string }) {
+  const texto = textoDoLembrete(lead, hoje)
+  if (!texto) return null
+  return (
+    <span
+      title="A cada 10 dias sem contato, o lead volta à fila para uma mensagem."
+      className={clsx(
+        'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold whitespace-nowrap',
+        lead.lembreteVencido ? 'bg-marca text-white' : 'bg-marca-suave text-marca',
+      )}
+    >
+      {texto[0]?.toUpperCase()}
+      {texto.slice(1)}
     </span>
   )
 }

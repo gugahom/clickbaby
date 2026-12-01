@@ -84,6 +84,8 @@ export function useLeads() {
                 loteId: l.lote_id,
                 loteEmTeste: l.lote_em_teste ?? false,
                 encerradoNaPlanilha: l.encerrado_na_planilha ?? false,
+                proximoLembreteEm: l.proximo_lembrete_em,
+                lembreteVencido: l.lembrete_vencido ?? false,
               },
             ]
           : [],

@@ -1,68 +1,95 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import clsx from 'clsx'
-import { IconeCalendario, IconeCheck, IconeSetaDireita } from '@/components/ui/icones'
+import { Avatar } from '@/components/ui/Avatar'
+import { Dropdown } from '@/components/ui/Dropdown'
+import { Chevron } from '@/components/ui/icones'
 import { FUSO } from '@/lib/formato'
 import { useAuth } from '@/features/auth/contexto'
-import { LinhaDoLead } from '../components/LinhaDoLead'
-import { useCrm } from '../crm/contexto'
+import { useTelas } from '@/features/auth/telas'
 import {
-  GRUPOS_DO_HOJE,
-  dataHoraCurta,
-  diaDoInstante,
-  diasEntre,
-  estaAberto,
-  grupoDoHoje,
-  nomeDoLead,
-  porPrazo,
-  somarDias,
-  type GrupoDoHoje,
-  type Lead,
-} from '../lib/leads'
+  emReais,
+  metaDaSemana,
+  segundaDaSemana,
+  somarDiasIso,
+  useDesempenho,
+  useMetas,
+  type DiaDeDesempenho,
+  type MetaDeVenda,
+} from '../api/useDesempenho'
+import { useCrm } from '../crm/contexto'
+import { diaCurto, ehMeu, estaAberto, grupoDoHoje } from '../lib/leads'
 
 /**
- * O INÍCIO DO CRM: o que pede gesto HOJE. É a caixa de entrada do Close e a
- * lista de atividades do Pipedrive na mesma tela — a fila de quem chamar,
- * e ao lado a agenda dos próximos dias, para o vendedor saber o que vem.
+ * O INÍCIO DO CRM (01/12/2026, o desenho do gestor). É a tela de UMA LIDA: o
+ * vendedor vê como está o dia e a semana, e parte para os Leads, onde mora a
+ * fila de hoje. De cima para baixo:
  *
- * Os quatro números do alto respondem "como está a minha carteira" sem abrir
- * nada; o resto da página responde "por onde eu começo".
+ *   * QUATRO CARTÕES — Para hoje, Urgente, Atenção e Recorrentes (o lembrete de
+ *     10 dias). Cada um leva à visão dele na página de Leads.
+ *   * AS METAS em R$ — a minha da semana e a do time.
+ *   * A SEMANA, dia a dia: o vendido e os contatos — o "individual de cada
+ *     vendedor pra ele saber seu desempenho".
+ *   * O RANKING do time, com período e métrica (a opção C combinada em 01/12).
+ *
+ * QUEM VENDE VÊ O SEU; A GESTÃO VÊ O GERAL e filtra por vendedor (pedido do
+ * gestor). A gestão é quem tem a tela Equipe — a mesma que define as metas.
  */
+const TODOS = 'todos'
+
 export function InicioDoCrm() {
   const { pessoa } = useAuth()
-  const { visiveis, carregando, erro, escopo, hoje, leadAberto, abrirLead, registrarContato } = useCrm()
+  const telas = useTelas()
+  const gestao = telas.has('equipe')
+  const { leads, pessoas, hoje, carregando, erro } = useCrm()
+  const metas = useMetas()
 
-  const fila = useMemo(() => {
-    const grupos = new Map<GrupoDoHoje, Lead[]>()
-    for (const l of visiveis) {
-      const g = grupoDoHoje(l, hoje)
-      if (g) grupos.set(g, [...(grupos.get(g) ?? []), l])
-    }
-    for (const lista of grupos.values()) lista.sort(porPrazo)
-    return grupos
-  }, [visiveis, hoje])
+  const [escolhido, setEscolhido] = useState<string>(TODOS)
+  const alvo = gestao ? escolhido : (pessoa?.id ?? TODOS)
 
-  const totalHoje = [...fila.values()].reduce((s, l) => s + l.length, 0)
-  const atrasados = fila.get('atrasado')?.length ?? 0
+  const vendedores = useMemo(() => pessoas.filter((p) => p.podeReceber), [pessoas])
+  const alguemFazRepescagem = pessoas.some((p) => p.fazRepescagem)
+
+  // A carteira de quem está em foco — a mesma regra do "Meus" das listas.
+  const carteira = useMemo(() => {
+    if (alvo === TODOS) return leads
+    const faz = pessoas.find((p) => p.id === alvo)?.fazRepescagem ?? false
+    return leads.filter((l) => ehMeu(l, alvo, faz, alguemFazRepescagem))
+  }, [leads, pessoas, alvo, alguemFazRepescagem])
+
+  const abertos = carteira.filter(estaAberto)
+  const paraHoje = abertos.filter((l) => grupoDoHoje(l, hoje) !== null).length
+  const urgentes = abertos.filter((l) => l.prioridade === 'urgente').length
+  const atencao = abertos.filter((l) => l.prioridade === 'atencao').length
+  const recorrentes = abertos.filter((l) => l.lembreteVencido).length
+
+  const segunda = segundaDaSemana(hoje)
+  const semana = useDesempenho(segunda, somarDiasIso(segunda, 6))
+
   const primeiroNome = pessoa?.nome.split(/\s+/)[0] ?? ''
+  const nomeDe = (id: string) => pessoas.find((p) => p.id === id)?.nome ?? 'Alguém'
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6 md:px-8 md:py-8">
-      <header>
-        <p className="text-sm text-muted-foreground first-letter:uppercase">{diaPorExtenso()}</p>
-        <h1 className="mt-1 text-2xl font-extrabold tracking-tight md:text-[28px]">
-          {saudacao()}, {primeiroNome}.
-        </h1>
-        <p className="mt-1.5 text-sm text-muted-foreground">
-          {carregando
-            ? 'Carregando a carteira…'
-            : totalHoje === 0
-              ? 'Nada pede contato agora.'
-              : `${totalHoje} ${totalHoje === 1 ? 'família pede' : 'famílias pedem'} contato hoje${
-                  atrasados > 0 ? `, ${atrasados} com retorno atrasado` : ''
-                }.`}
-          {escopo === 'equipe' && ' Vendo a equipe inteira.'}
-        </p>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-sm text-muted-foreground first-letter:uppercase">{diaPorExtenso()}</p>
+          <h1 className="mt-1 text-2xl font-extrabold tracking-tight md:text-[28px]">
+            {saudacao()}, {primeiroNome}.
+          </h1>
+        </div>
+        {gestao && (
+          <Dropdown
+            rotulo="Todos os vendedores"
+            prefixo="Vendedor"
+            variante="pilula"
+            alinhamento="direita"
+            buscavel
+            itens={[{ id: TODOS, rotulo: 'Todos os vendedores' }, ...vendedores.map((p) => ({ id: p.id, rotulo: p.nome }))]}
+            selecionado={escolhido}
+            onEscolher={(i) => setEscolhido(i.id)}
+          />
+        )}
       </header>
 
       {erro && (
@@ -71,68 +98,545 @@ export function InicioDoCrm() {
         </p>
       )}
 
-      <Numeros leads={visiveis} totalHoje={totalHoje} atrasados={atrasados} hoje={hoje} />
+      {/* ------------------------------------------------ os quatro cartões */}
+      <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Cartao
+          para="/comercial/leads"
+          rotulo="Para hoje"
+          valor={paraHoje}
+          nota="pedem contato hoje"
+          tom="neutro"
+          carregando={carregando}
+        />
+        <Cartao
+          para="/comercial/leads?visao=urgentes"
+          rotulo="Urgente"
+          valor={urgentes}
+          nota="prazo em até 2 dias"
+          tom="urgente"
+          carregando={carregando}
+        />
+        <Cartao
+          para="/comercial/leads?visao=atencao"
+          rotulo="Atenção"
+          valor={atencao}
+          nota="prazo em 3 a 5 dias"
+          tom="atencao"
+          carregando={carregando}
+        />
+        <Cartao
+          para="/comercial/leads?visao=recorrentes"
+          rotulo="Recorrentes"
+          valor={recorrentes}
+          nota="10 dias sem contato"
+          tom="recorrente"
+          carregando={carregando}
+        />
+      </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
-        <section aria-labelledby="titulo-fila" className="min-w-0">
-          <div className="mb-3 flex items-baseline justify-between gap-3">
-            <h2 id="titulo-fila" className="text-base font-extrabold tracking-tight">
-              Fila de hoje
-            </h2>
-            <Link to="/comercial/leads" className="text-sm font-semibold text-marca hover:underline">
-              Ver todos os leads
-            </Link>
-          </div>
+      {/* ------------------------------------------------ as metas */}
+      <div className="mt-4 grid gap-3 lg:grid-cols-2">
+        {alvo === TODOS ? (
+          <MetasDosVendedores
+            dias={semana.data ?? []}
+            vendedores={vendedores.map((p) => ({ id: p.id, nome: p.nome }))}
+            metas={metas.data ?? []}
+            segunda={segunda}
+            carregando={semana.isPending || metas.isPending}
+          />
+        ) : (
+          <CartaoDeMeta
+            titulo={alvo === pessoa?.id ? 'Minha meta (semanal)' : `Meta de ${nomeDe(alvo).split(/\s+/)[0]} (semanal)`}
+            vendido={somar(semana.data ?? [], (d) => d.pessoaId === alvo, 'vendido')}
+            meta={metaDaSemana(metas.data ?? [], alvo, segunda)}
+            carregando={semana.isPending || metas.isPending}
+            semMeta={gestao ? 'Sem meta — defina em Ajustes → Metas.' : 'A gestão ainda não definiu a sua meta.'}
+          />
+        )}
+        <CartaoDeMeta
+          titulo="Meta do time"
+          vendido={somar(semana.data ?? [], () => true, 'vendido')}
+          meta={metaDoTime(metas.data ?? [], vendedores.map((p) => p.id), segunda)}
+          carregando={semana.isPending || metas.isPending}
+          semMeta={gestao ? 'Sem meta do time — defina em Ajustes → Metas.' : 'A gestão ainda não definiu a meta do time.'}
+        />
+      </div>
 
-          {carregando ? (
-            <Esqueleto />
-          ) : totalHoje === 0 ? (
-            <FilaVazia />
-          ) : (
-            <div className="overflow-hidden rounded-painel border border-border bg-card shadow-cartao">
-              {GRUPOS_DO_HOJE.filter((g) => fila.has(g.id)).map((g, i) => {
-                const lista = fila.get(g.id) ?? []
-                return (
-                  <section key={g.id} aria-labelledby={`grupo-${g.id}`} className={clsx(i > 0 && 'border-t border-border')}>
-                    <div className="flex items-baseline gap-2 bg-muted/50 px-4 py-2">
-                      <h3
-                        id={`grupo-${g.id}`}
-                        className={clsx('text-[13px] font-extrabold', g.id === 'atrasado' && 'text-atrasado')}
-                      >
-                        {g.titulo}
-                      </h3>
-                      <span className="text-xs font-bold text-muted-foreground tabular-nums">{lista.length}</span>
-                      <span className="hidden truncate text-xs text-muted-foreground sm:inline">· {g.ajuda}</span>
-                    </div>
-                    <ul className="divide-y divide-border">
-                      {lista.map((l) => (
-                        <LinhaDoLead
-                          key={l.id}
-                          lead={l}
-                          hoje={hoje}
-                          mostrarVendedor={escopo === 'equipe'}
-                          selecionado={leadAberto === l.id}
-                          onAbrir={() => abrirLead(l.id)}
-                          onContato={() => registrarContato(l)}
-                        />
-                      ))}
-                    </ul>
-                  </section>
-                )
-              })}
-            </div>
-          )}
-        </section>
-
-        <aside className="min-w-0">
-          <Agenda leads={visiveis} hoje={hoje} onAbrir={abrirLead} />
-        </aside>
+      {/* ------------------------------------------------ a semana e o ranking */}
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <MinhaSemana alvo={alvo} hoje={hoje} titulo={alvo === TODOS ? 'A semana do time' : alvo === pessoa?.id ? 'Minha semana' : `A semana de ${nomeDe(alvo).split(/\s+/)[0]}`} />
+        <Ranking
+          hoje={hoje}
+          vendedores={vendedores.map((p) => ({ id: p.id, nome: p.nome }))}
+          eu={pessoa?.id ?? null}
+          onEscolher={gestao ? (id) => setEscolhido(id) : undefined}
+        />
       </div>
     </div>
   )
 }
 
 // ---------------------------------------------------------------------------
+// Os cartões
+// ---------------------------------------------------------------------------
+
+type Tom = 'neutro' | 'urgente' | 'atencao' | 'recorrente'
+
+const COR_DO_TOM: Record<Tom, string> = {
+  neutro: 'border-border bg-card',
+  urgente: 'border-atrasado/40 bg-atrasado/8',
+  atencao: 'border-atencao/45 bg-atencao/10',
+  recorrente: 'border-marca/35 bg-marca-suave',
+}
+const NUMERO_DO_TOM: Record<Tom, string> = {
+  neutro: 'text-foreground',
+  urgente: 'text-atrasado',
+  atencao: 'text-atencao-tinta',
+  recorrente: 'text-marca',
+}
+
+function Cartao({
+  para,
+  rotulo,
+  valor,
+  nota,
+  tom,
+  carregando,
+}: {
+  para: string
+  rotulo: string
+  valor: number
+  nota: string
+  tom: Tom
+  carregando: boolean
+}) {
+  return (
+    <Link
+      to={para}
+      className={clsx(
+        'group rounded-painel border px-4 py-3.5 shadow-cartao transition-colors outline-none hover:brightness-[0.98] focus-visible:ring-2 focus-visible:ring-marca/40',
+        COR_DO_TOM[tom],
+      )}
+    >
+      <span className="flex items-center justify-between text-[13px] font-bold">
+        {rotulo}
+        <span className="text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true">
+          →
+        </span>
+      </span>
+      <span className={clsx('mt-1 block text-3xl font-extrabold tabular-nums', valor > 0 ? NUMERO_DO_TOM[tom] : 'text-muted-foreground')}>
+        {carregando ? '–' : valor}
+      </span>
+      <span className="block text-xs text-muted-foreground">{nota}</span>
+    </Link>
+  )
+}
+
+function CartaoDeMeta({
+  titulo,
+  vendido,
+  meta,
+  carregando,
+  semMeta,
+}: {
+  titulo: string
+  vendido: number
+  meta: number | null
+  carregando: boolean
+  semMeta: string
+}) {
+  const pct = meta ? Math.min(100, Math.round((vendido / meta) * 100)) : null
+  const bateu = meta !== null && vendido >= meta
+  return (
+    <section className="rounded-painel border border-concluido/35 bg-concluido/8 px-5 py-4 shadow-cartao">
+      <h2 className="text-[13px] font-bold">{titulo}</h2>
+      {carregando ? (
+        <p className="mt-2 text-sm text-muted-foreground">Carregando…</p>
+      ) : (
+        <>
+          <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
+            <span className="text-2xl font-extrabold tabular-nums">{emReais(vendido)}</span>
+            {meta !== null && <span className="text-sm text-muted-foreground">de {emReais(meta)}</span>}
+          </p>
+          {meta !== null ? (
+            <>
+              <div
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={pct ?? 0}
+                aria-label={`${titulo}: ${pct}% da meta`}
+                className="mt-2.5 h-2.5 overflow-hidden rounded-full bg-concluido/15"
+              >
+                <div className="h-full rounded-full bg-concluido" style={{ width: `${pct}%` }} />
+              </div>
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                {bateu ? 'Meta da semana batida.' : `Faltam ${emReais(meta - vendido)} · ${pct}% da meta`}
+              </p>
+            </>
+          ) : (
+            <p className="mt-1.5 text-xs text-muted-foreground">{semMeta}</p>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
+/** Na visão geral da gestão, o lugar do "Minha meta": quem já bateu a sua. */
+function MetasDosVendedores({
+  dias,
+  vendedores,
+  metas,
+  segunda,
+  carregando,
+}: {
+  dias: DiaDeDesempenho[]
+  vendedores: { id: string; nome: string }[]
+  metas: MetaDeVenda[]
+  segunda: string
+  carregando: boolean
+}) {
+  const comMeta = vendedores
+    .map((v) => {
+      const meta = metaDaSemana(metas, v.id, segunda)
+      const vendido = somar(dias, (d) => d.pessoaId === v.id, 'vendido')
+      return { ...v, meta, vendido }
+    })
+    .filter((v) => v.meta !== null)
+  const bateram = comMeta.filter((v) => v.meta !== null && v.vendido >= v.meta).length
+
+  return (
+    <section className="rounded-painel border border-concluido/35 bg-concluido/8 px-5 py-4 shadow-cartao">
+      <h2 className="text-[13px] font-bold">Metas dos vendedores (semanal)</h2>
+      {carregando ? (
+        <p className="mt-2 text-sm text-muted-foreground">Carregando…</p>
+      ) : comMeta.length === 0 ? (
+        <p className="mt-2 text-sm text-muted-foreground">Ninguém tem meta ainda — defina em Ajustes → Metas.</p>
+      ) : (
+        <>
+          <p className="mt-1 text-2xl font-extrabold tabular-nums">
+            {bateram} <span className="text-sm font-semibold text-muted-foreground">de {comMeta.length} bateram a meta</span>
+          </p>
+          <ul className="mt-2 space-y-1.5">
+            {comMeta.map((v) => {
+              const pct = v.meta ? Math.min(100, Math.round((v.vendido / v.meta) * 100)) : 0
+              return (
+                <li key={v.id} className="grid grid-cols-[6.5rem_minmax(0,1fr)_2.75rem] items-center gap-2 text-xs">
+                  <span className="truncate font-semibold">{v.nome.split(/\s+/)[0]}</span>
+                  <span className="h-2 overflow-hidden rounded-full bg-concluido/15">
+                    <span className="block h-full rounded-full bg-concluido" style={{ width: `${pct}%` }} />
+                  </span>
+                  <span className="text-right tabular-nums text-muted-foreground">{pct}%</span>
+                </li>
+              )
+            })}
+          </ul>
+        </>
+      )}
+    </section>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// A semana
+// ---------------------------------------------------------------------------
+
+const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
+
+function MinhaSemana({ alvo, hoje, titulo }: { alvo: string; hoje: string; titulo: string }) {
+  const [semanasAtras, setSemanasAtras] = useState(0)
+  const segunda = somarDiasIso(segundaDaSemana(hoje), -7 * semanasAtras)
+  const domingo = somarDiasIso(segunda, 6)
+  const desempenho = useDesempenho(segunda, domingo)
+  const doAlvo = (desempenho.data ?? []).filter((d) => alvo === TODOS || d.pessoaId === alvo)
+
+  const porDia = DIAS.map((rotulo, i) => {
+    const dia = somarDiasIso(segunda, i)
+    const doDia = doAlvo.filter((d) => d.dia === dia)
+    return {
+      rotulo,
+      dia,
+      vendido: doDia.reduce((s, d) => s + d.vendido, 0),
+      contatos: doDia.reduce((s, d) => s + d.contatos, 0),
+      futuro: dia > hoje,
+    }
+  })
+  const maior = Math.max(1, ...porDia.map((d) => d.vendido))
+  const total = porDia.reduce((s, d) => s + d.vendido, 0)
+  const contatos = porDia.reduce((s, d) => s + d.contatos, 0)
+
+  return (
+    <section aria-labelledby="titulo-semana" className="rounded-painel border border-border bg-card p-5 shadow-cartao">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <h2 id="titulo-semana" className="text-base font-extrabold tracking-tight">
+            {titulo}
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            {semanasAtras === 0 ? 'Esta semana' : semanasAtras === 1 ? 'Semana passada' : `Há ${semanasAtras} semanas`} ·{' '}
+            {diaCurto(segunda)} a {diaCurto(domingo)}
+          </p>
+        </div>
+        <div className="flex gap-1">
+          <BotaoDeSemana rotulo="Semana anterior" onClick={() => setSemanasAtras((n) => n + 1)}>
+            <Chevron className="size-4 rotate-90" />
+          </BotaoDeSemana>
+          <BotaoDeSemana
+            rotulo="Semana seguinte"
+            desabilitado={semanasAtras === 0}
+            onClick={() => setSemanasAtras((n) => Math.max(0, n - 1))}
+          >
+            <Chevron className="size-4 -rotate-90" />
+          </BotaoDeSemana>
+        </div>
+      </div>
+
+      <ul className="mt-4 space-y-1.5">
+        {porDia.map((d) => (
+          <li
+            key={d.dia}
+            className={clsx(
+              'grid grid-cols-[3rem_minmax(0,1fr)_5.5rem_4.5rem] items-center gap-2 rounded-lg px-2 py-1.5 text-sm',
+              d.dia === hoje && 'bg-marca-suave',
+              d.futuro && 'opacity-50',
+            )}
+          >
+            <span className={clsx('font-bold', d.dia === hoje && 'text-marca')}>{d.rotulo}</span>
+            <span className="h-2.5 overflow-hidden rounded-full bg-muted">
+              <span className="block h-full rounded-full bg-concluido" style={{ width: `${(d.vendido / maior) * 100}%` }} />
+            </span>
+            <span className="text-right font-semibold tabular-nums">{d.vendido > 0 ? emReais(d.vendido) : '—'}</span>
+            <span className="text-right text-xs text-muted-foreground tabular-nums">
+              {d.contatos} {d.contatos === 1 ? 'contato' : 'contatos'}
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      <dl className="mt-4 grid grid-cols-2 gap-2 border-t border-border pt-3 text-center">
+        <Total rotulo="Vendido" valor={desempenho.isPending ? '–' : emReais(total)} />
+        <Total rotulo="Contatos" valor={desempenho.isPending ? '–' : String(contatos)} />
+      </dl>
+    </section>
+  )
+}
+
+function Total({ rotulo, valor }: { rotulo: string; valor: string }) {
+  return (
+    <div>
+      <dt className="text-[11px] font-semibold text-muted-foreground">{rotulo}</dt>
+      <dd className="text-base font-extrabold tabular-nums">{valor}</dd>
+    </div>
+  )
+}
+
+function BotaoDeSemana({
+  rotulo,
+  desabilitado = false,
+  onClick,
+  children,
+}: {
+  rotulo: string
+  desabilitado?: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={rotulo}
+      title={rotulo}
+      disabled={desabilitado}
+      onClick={onClick}
+      className="grid size-11 place-items-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40 md:size-9"
+    >
+      {children}
+    </button>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// O ranking
+// ---------------------------------------------------------------------------
+
+type Periodo = 'semana' | 'semana_passada' | 'mes' | 'mes_passado'
+type Metrica = 'vendido' | 'contatos'
+
+const PERIODOS: { id: Periodo; rotulo: string }[] = [
+  { id: 'semana', rotulo: 'Esta semana' },
+  { id: 'semana_passada', rotulo: 'Semana passada' },
+  { id: 'mes', rotulo: 'Este mês' },
+  { id: 'mes_passado', rotulo: 'Mês passado' },
+]
+
+function intervalo(p: Periodo, hoje: string): [string, string] {
+  const segunda = segundaDaSemana(hoje)
+  const primeiro = `${hoje.slice(0, 7)}-01`
+  switch (p) {
+    case 'semana':
+      return [segunda, somarDiasIso(segunda, 6)]
+    case 'semana_passada':
+      return [somarDiasIso(segunda, -7), somarDiasIso(segunda, -1)]
+    case 'mes': {
+      const [a = 1970, m = 1] = hoje.split('-').map(Number)
+      return [primeiro, new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10)]
+    }
+    case 'mes_passado': {
+      const [a = 1970, m = 1] = hoje.split('-').map(Number)
+      return [new Date(Date.UTC(a, m - 2, 1)).toISOString().slice(0, 10), somarDiasIso(primeiro, -1)]
+    }
+  }
+}
+
+/**
+ * O RANKING DO TIME (a opção C de 01/12/2026, com filtros): quem mais vendeu,
+ * ou quem mais falou com famílias, no período. A barra é contra o primeiro —
+ * "quanto falta para alcançar", como o pódio do relatório interno. Na gestão,
+ * tocar numa pessoa põe a tela inteira nela.
+ */
+function Ranking({
+  hoje,
+  vendedores,
+  eu,
+  onEscolher,
+}: {
+  hoje: string
+  vendedores: { id: string; nome: string }[]
+  eu: string | null
+  onEscolher: ((id: string) => void) | undefined
+}) {
+  const [periodo, setPeriodo] = useState<Periodo>('semana')
+  const [metrica, setMetrica] = useState<Metrica>('vendido')
+  const [inicio, fim] = intervalo(periodo, hoje)
+  const desempenho = useDesempenho(inicio, fim)
+
+  const linhas = useMemo(() => {
+    const valores = new Map<string, number>()
+    for (const v of vendedores) valores.set(v.id, 0)
+    for (const d of desempenho.data ?? []) {
+      if (!valores.has(d.pessoaId)) continue
+      valores.set(d.pessoaId, (valores.get(d.pessoaId) ?? 0) + (metrica === 'vendido' ? d.vendido : d.contatos))
+    }
+    return vendedores
+      .map((v) => ({ ...v, valor: valores.get(v.id) ?? 0 }))
+      .sort((a, b) => b.valor - a.valor || a.nome.localeCompare(b.nome))
+  }, [vendedores, desempenho.data, metrica])
+  const lider = Math.max(1, linhas[0]?.valor ?? 0)
+  const formatar = (v: number) => (metrica === 'vendido' ? emReais(v) : `${v} ${v === 1 ? 'contato' : 'contatos'}`)
+
+  return (
+    <section aria-labelledby="titulo-ranking" className="rounded-painel border border-border bg-card p-5 shadow-cartao">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="titulo-ranking" className="text-base font-extrabold tracking-tight">
+          Ranking do time
+        </h2>
+        <div className="flex flex-wrap gap-2">
+          <Dropdown
+            rotulo="Esta semana"
+            variante="pilula"
+            alinhamento="direita"
+            itens={PERIODOS}
+            selecionado={periodo}
+            onEscolher={(i) => setPeriodo(i.id as Periodo)}
+          />
+          <Dropdown
+            rotulo="Vendido"
+            variante="pilula"
+            alinhamento="direita"
+            itens={[
+              { id: 'vendido', rotulo: 'Vendido (R$)' },
+              { id: 'contatos', rotulo: 'Contatos' },
+            ]}
+            selecionado={metrica}
+            onEscolher={(i) => setMetrica(i.id as Metrica)}
+          />
+        </div>
+      </div>
+      <p className="mt-0.5 text-xs text-muted-foreground">
+        {diaCurto(inicio)} a {diaCurto(fim)}
+      </p>
+
+      {desempenho.isPending ? (
+        <p className="mt-4 text-sm text-muted-foreground">Carregando…</p>
+      ) : desempenho.isError ? (
+        <p className="mt-4 text-sm text-atrasado">Não deu para carregar o ranking.</p>
+      ) : linhas.length === 0 ? (
+        <p className="mt-4 text-sm text-muted-foreground">Ninguém tem a tela Comercial ainda.</p>
+      ) : (
+        <ol className="mt-3 space-y-1">
+          {linhas.map((l, i) => {
+            const conteudo = (
+              <>
+                <span
+                  className={clsx(
+                    'w-6 text-center text-sm font-extrabold tabular-nums',
+                    l.valor > 0 && i === 0 ? 'text-ouro-traco' : 'text-muted-foreground',
+                  )}
+                >
+                  {l.valor > 0 ? i + 1 : '–'}
+                </span>
+                <Avatar nome={l.nome} fotoUrl={null} tom="claro" />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className="truncate text-sm font-semibold">
+                      {l.nome}
+                      {l.id === eu && <span className="ml-1.5 text-xs font-medium text-muted-foreground">você</span>}
+                    </span>
+                    <span className="flex-shrink-0 text-sm font-bold tabular-nums">{formatar(l.valor)}</span>
+                  </span>
+                  <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-muted">
+                    <span
+                      className={clsx('block h-full rounded-full', i === 0 ? 'bg-marca' : 'bg-marca/45')}
+                      style={{ width: `${(l.valor / lider) * 100}%` }}
+                    />
+                  </span>
+                </span>
+              </>
+            )
+            return (
+              <li key={l.id}>
+                {onEscolher ? (
+                  <button
+                    type="button"
+                    onClick={() => onEscolher(l.id)}
+                    title={`Ver o Início de ${l.nome}`}
+                    className="flex min-h-11 w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted"
+                  >
+                    {conteudo}
+                  </button>
+                ) : (
+                  <div
+                    className={clsx(
+                      'flex min-h-11 items-center gap-3 rounded-lg px-2 py-1.5',
+                      l.id === eu && 'bg-marca-suave',
+                    )}
+                  >
+                    {conteudo}
+                  </div>
+                )}
+              </li>
+            )
+          })}
+        </ol>
+      )}
+    </section>
+  )
+}
+
+// ---------------------------------------------------------------------------
+
+function somar(dias: DiaDeDesempenho[], filtro: (d: DiaDeDesempenho) => boolean, campo: 'vendido' | 'contatos') {
+  return dias.filter(filtro).reduce((s, d) => s + d[campo], 0)
+}
+
+/** A meta do time: a definida para o time; sem ela, a soma das metas de cada um. */
+function metaDoTime(metas: MetaDeVenda[], ids: string[], segunda: string): number | null {
+  const doTime = metaDaSemana(metas, null, segunda)
+  if (doTime !== null) return doTime
+  const soma = ids.reduce((s, id) => s + (metaDaSemana(metas, id, segunda) ?? 0), 0)
+  return soma > 0 ? soma : null
+}
 
 function saudacao(): string {
   const hora = Number(
@@ -150,226 +654,3 @@ function diaPorExtenso(): string {
   )
 }
 
-const nomeDoMes = (mes: string) =>
-  new Intl.DateTimeFormat('pt-BR', { month: 'long', timeZone: 'UTC' }).format(new Date(`${mes}-15T12:00:00Z`))
-
-function mesAnterior(mes: string): string {
-  const [a = 1970, m = 1] = mes.split('-').map(Number)
-  const total = a * 12 + (m - 1) - 1
-  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`
-}
-
-/**
- * QUATRO NÚMEROS e só (o gestor recusou painel "completo" no relatório
- * interno: KPI primeiro, detalhe sob demanda). Três medem a fila, o quarto se
- * ela vira venda. A comparação com o mês anterior só aparece quando ele tem
- * lead encerrado — "+100%" contra nada é mentira com cara de conquista.
- */
-function Numeros({
-  leads,
-  totalHoje,
-  atrasados,
-  hoje,
-}: {
-  leads: Lead[]
-  totalHoje: number
-  atrasados: number
-  hoje: string
-}) {
-  const mes = hoje.slice(0, 7)
-  const anterior = mesAnterior(mes)
-  const abertos = leads.filter(estaAberto)
-  const urgentes = abertos.filter((l) => l.prioridade === 'urgente').length
-  const negociando = abertos.filter((l) => l.situacao === 'negociando').length
-
-  const encerradosNo = (m: string) =>
-    leads.filter((l) => l.encerradoEm && diaDoInstante(l.encerradoEm).slice(0, 7) === m)
-  const doMes = encerradosNo(mes)
-  const doAnterior = encerradosNo(anterior)
-  const fechados = doMes.filter((l) => l.situacao === 'ganho').length
-  const fechadosAntes = doAnterior.filter((l) => l.situacao === 'ganho').length
-  const conversao = doMes.length > 0 ? Math.round((fechados / doMes.length) * 100) : null
-  const variacao = doAnterior.length > 0 ? fechados - fechadosAntes : null
-
-  return (
-    <dl className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <Numero
-        rotulo="Para hoje"
-        valor={totalHoje}
-        nota={atrasados > 0 ? `${atrasados} com retorno atrasado` : 'nenhum retorno atrasado'}
-        notaAlerta={atrasados > 0}
-      />
-      <Numero rotulo="Urgentes" valor={urgentes} nota="prazo em até 2 dias" valorAlerta={urgentes > 0} />
-      <Numero rotulo="Em negociação" valor={negociando} nota={`de ${abertos.length} leads abertos`} />
-      <Numero
-        rotulo={`Fechados em ${nomeDoMes(mes)}`}
-        valor={fechados}
-        nota={conversao === null ? 'nenhum lead encerrado no mês' : `${conversao}% dos encerrados no mês`}
-        selo={
-          variacao === null ? undefined : (
-            <span
-              className={clsx(
-                'inline-flex items-center rounded-md px-1.5 py-px text-[11px] font-bold tabular-nums',
-                variacao > 0
-                  ? 'bg-concluido/12 text-concluido-tinta'
-                  : variacao < 0
-                    ? 'bg-atrasado/10 text-atrasado'
-                    : 'bg-muted text-muted-foreground',
-              )}
-              title={`Contra ${fechadosAntes} em ${nomeDoMes(anterior)}`}
-            >
-              {variacao > 0 ? '▲' : variacao < 0 ? '▼' : '='} {Math.abs(variacao)} vs {nomeDoMes(anterior).slice(0, 3)}
-            </span>
-          )
-        }
-      />
-    </dl>
-  )
-}
-
-function Numero({
-  rotulo,
-  valor,
-  nota,
-  valorAlerta = false,
-  notaAlerta = false,
-  selo,
-}: {
-  rotulo: string
-  valor: number
-  nota: string
-  valorAlerta?: boolean
-  notaAlerta?: boolean
-  selo?: ReactNode
-}) {
-  return (
-    <div className="min-w-0 rounded-cartao border border-border bg-card px-4 py-3.5 shadow-cartao">
-      <dt className="truncate text-[12.5px] font-semibold text-muted-foreground first-letter:uppercase">{rotulo}</dt>
-      <dd className="mt-2 flex items-center gap-2">
-        <span
-          className={clsx(
-            'text-[28px] leading-none font-extrabold tracking-tight tabular-nums',
-            valorAlerta && 'text-atrasado',
-          )}
-        >
-          {valor}
-        </span>
-        {selo}
-      </dd>
-      <dd className={clsx('mt-2 truncate text-xs', notaAlerta ? 'font-semibold text-atrasado' : 'text-muted-foreground')}>
-        {nota}
-      </dd>
-    </div>
-  )
-}
-
-/**
- * A AGENDA DOS PRÓXIMOS SETE DIAS: os retornos combinados, por dia. É o
- * "futuro" da caixa de entrada do Close — o que já tem dia marcado e por isso
- * NÃO está na fila de hoje, mas o vendedor quer ver chegando.
- */
-function Agenda({ leads, hoje, onAbrir }: { leads: Lead[]; hoje: string; onAbrir: (id: string) => void }) {
-  const limite = somarDias(hoje, 7)
-  const proximos = leads
-    .filter((l) => estaAberto(l) && l.proximoRetornoEm)
-    .map((l) => ({ lead: l, dia: diaDoInstante(l.proximoRetornoEm as string) }))
-    .filter((x) => x.dia > hoje && x.dia <= limite)
-    .sort((a, b) => (a.lead.proximoRetornoEm as string).localeCompare(b.lead.proximoRetornoEm as string))
-
-  const porDia = proximos.reduce<{ dia: string; itens: Lead[] }[]>((acc, x) => {
-    const ultimo = acc.at(-1)
-    if (ultimo && ultimo.dia === x.dia) ultimo.itens.push(x.lead)
-    else acc.push({ dia: x.dia, itens: [x.lead] })
-    return acc
-  }, [])
-
-  return (
-    <section
-      aria-labelledby="titulo-agenda"
-      className="rounded-painel border border-border bg-card p-4 shadow-cartao xl:sticky xl:top-6"
-    >
-      <div className="flex items-center gap-2">
-        <IconeCalendario className="size-4 text-muted-foreground" />
-        <h2 id="titulo-agenda" className="text-[13.5px] font-extrabold tracking-tight">
-          Próximos retornos
-        </h2>
-        <Link
-          to="/comercial/agenda"
-          className="ml-auto text-xs font-semibold text-marca underline-offset-2 hover:underline"
-        >
-          Ver a agenda
-        </Link>
-      </div>
-
-      {porDia.length === 0 ? (
-        <p className="mt-4 text-sm text-muted-foreground">Nenhum retorno marcado para os próximos dias.</p>
-      ) : (
-        <ol className="mt-3 space-y-4">
-          {porDia.map(({ dia, itens }) => (
-            <li key={dia}>
-              <p className="rotulo-sobrescrito text-muted-foreground">{rotuloDoDia(dia, hoje)}</p>
-              <ul className="mt-1.5 space-y-0.5">
-                {itens.map((l) => (
-                  <li key={l.id}>
-                    <button
-                      type="button"
-                      onClick={() => onAbrir(l.id)}
-                      className="group flex min-h-11 w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-muted md:min-h-9"
-                    >
-                      <span className="w-11 flex-shrink-0 text-xs font-bold text-muted-foreground tabular-nums">
-                        {(dataHoraCurta(l.proximoRetornoEm as string).split(' ')[1] ?? '').slice(0, 5)}
-                      </span>
-                      <span className="min-w-0 flex-1 truncate text-sm font-semibold">{nomeDoLead(l)}</span>
-                      {l.maternidadeSigla && (
-                        <span className="font-mono text-[10px] font-bold text-muted-foreground">{l.maternidadeSigla}</span>
-                      )}
-                      <IconeSetaDireita className="size-3.5 flex-shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ol>
-      )}
-    </section>
-  )
-}
-
-function rotuloDoDia(dia: string, hoje: string): string {
-  if (diasEntre(hoje, dia) === 1) return 'Amanhã'
-  const [a, m, d] = dia.split('-').map(Number)
-  return new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(
-    new Date(Date.UTC(a ?? 1970, (m ?? 1) - 1, d ?? 1, 12)),
-  )
-}
-
-function FilaVazia() {
-  return (
-    <div className="flex flex-col items-center rounded-painel border border-dashed border-border bg-card/60 px-6 py-12 text-center">
-      <span className="grid size-12 place-items-center rounded-full bg-concluido/12 text-concluido-tinta">
-        <IconeCheck className="size-6" />
-      </span>
-      <p className="mt-4 font-bold">Fila zerada.</p>
-      <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-        Todo lead aberto tem um retorno marcado para depois. Os próximos estão na agenda ao lado.
-      </p>
-    </div>
-  )
-}
-
-function Esqueleto() {
-  return (
-    <div aria-hidden="true" className="space-y-px overflow-hidden rounded-painel border border-border bg-card">
-      {[0, 1, 2, 3].map((i) => (
-        <div key={i} className="flex items-center gap-3 px-4 py-3">
-          <span className="size-13 animate-pulse rounded-xl bg-muted" />
-          <span className="flex-1 space-y-2">
-            <span className="block h-3.5 w-1/3 animate-pulse rounded bg-muted" />
-            <span className="block h-3 w-2/3 animate-pulse rounded bg-muted" />
-          </span>
-        </div>
-      ))}
-    </div>
-  )
-}

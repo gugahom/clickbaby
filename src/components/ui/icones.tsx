@@ -940,3 +940,14 @@ export function IconeImportar({ className }: PropsIcone) {
     </Traco>
   )
 }
+
+/** O alvo — a página de Metas do CRM (01/12/2026). */
+export function IconeAlvo({ className }: PropsIcone) {
+  return (
+    <Traco className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="5" />
+      <circle cx="12" cy="12" r="1.5" />
+    </Traco>
+  )
+}

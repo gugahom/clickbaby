@@ -58,6 +58,13 @@ export interface Lead {
   loteEmTeste: boolean
   /** Encerrado pela planilha — fechou ou perdeu, sem data (a planilha não diz quando). */
   encerradoNaPlanilha: boolean
+  /**
+   * O LEMBRETE RECORRENTE (01/12/2026, pedido do gestor): o último toque mais 10
+   * dias, só na fase de venda e sem retorno marcado — calculado na view. Nulo
+   * quando não se aplica.
+   */
+  proximoLembreteEm: string | null
+  lembreteVencido: boolean
 }
 
 export const ROTULO_ORIGEM: Record<OrigemLead, string> = {
@@ -223,12 +230,13 @@ export function textoDoPrazo(lead: Lead): string | null {
  * empresa, a repescagem, e por último quem ficou sem próximo passo — o lead
  * que alguém tocou e largou, que é o que a planilha deixava sumir.
  */
-export type GrupoDoHoje = 'atrasado' | 'hoje' | 'novo' | 'repescagem' | 'sem_passo'
+export type GrupoDoHoje = 'atrasado' | 'hoje' | 'novo' | 'recorrente' | 'repescagem' | 'sem_passo'
 
 export const GRUPOS_DO_HOJE: { id: GrupoDoHoje; titulo: string; ajuda: string }[] = [
   { id: 'atrasado', titulo: 'Retorno atrasado', ajuda: 'O retorno combinado já passou.' },
   { id: 'hoje', titulo: 'Retorno para hoje', ajuda: 'Combinado para hoje.' },
   { id: 'novo', titulo: 'Novos', ajuda: 'Ainda ninguém falou com a família.' },
+  { id: 'recorrente', titulo: 'Recorrentes', ajuda: 'Dez dias sem contato — mande uma mensagem para a família.' },
   { id: 'repescagem', titulo: 'Repescagem', ajuda: 'O prazo passou e a repescagem ainda não chamou.' },
   { id: 'sem_passo', titulo: 'Sem próximo passo', ajuda: 'Já houve contato, mas nenhum retorno está marcado.' },
 ]
@@ -247,7 +255,23 @@ export function grupoDoHoje(lead: Lead, hoje: string): GrupoDoHoje | null {
   // não diz quando foi —, e chamá-lo de novo mandaria falar de novo com quem já
   // ouviu da empresa. No lead criado no CRM as duas coisas coincidem.
   if (lead.situacao === 'novo') return 'novo'
+  // O LEMBRETE DE 10 DIAS é o próximo passo de quem já ouviu da empresa e não
+  // tem retorno marcado (01/12/2026): vencido, o lead volta à fila; ainda não,
+  // ele sai dela até o dia do lembrete — a fila fica com o que pede gesto HOJE.
+  if (lead.lembreteVencido) return 'recorrente'
+  if (lead.proximoLembreteEm) return null
   return 'sem_passo'
+}
+
+/** "lembrete hoje", "lembrete em 4 dias", "lembrete venceu há 2 dias". */
+export function textoDoLembrete(lead: Pick<Lead, 'proximoLembreteEm'>, hoje: string): string | null {
+  if (!lead.proximoLembreteEm) return null
+  const d = diasEntre(hoje, lead.proximoLembreteEm)
+  if (d === 0) return 'lembrete hoje'
+  if (d === 1) return 'lembrete amanhã'
+  if (d > 1) return `lembrete em ${d} dias`
+  if (d === -1) return 'lembrete venceu ontem'
+  return `lembrete venceu há ${-d} dias`
 }
 
 /** Dentro de um grupo, o prazo mais apertado primeiro; sem DPP, no fim. */

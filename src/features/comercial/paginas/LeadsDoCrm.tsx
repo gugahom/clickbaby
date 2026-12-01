@@ -4,8 +4,9 @@ import clsx from 'clsx'
 import { FiltrosDeBusca } from '@/components/ui/FiltrosDeBusca'
 import { Chevron, IconeConversa, IconeOrdenar } from '@/components/ui/icones'
 import { iniciais } from '@/lib/iniciais'
+import { FilaDeHoje } from '../components/FilaDeHoje'
 import { LinhaDoLead } from '../components/LinhaDoLead'
-import { PilulaPrazo, PilulaRetorno, PilulaSituacao } from '../components/Pilulas'
+import { PilulaLembrete, PilulaPrazo, PilulaRetorno, PilulaSituacao } from '../components/Pilulas'
 import { useCrm } from '../crm/contexto'
 import {
   ORDEM_PRIORIDADE,
@@ -13,6 +14,7 @@ import {
   ROTULO_PRIORIDADE,
   contatoSoNaPlanilha,
   estaAberto,
+  grupoDoHoje,
   haQuantoTempo,
   linkDoWhatsapp,
   nomeDoLead,
@@ -28,22 +30,56 @@ import {
  * perguntas fixas que o comercial faz todo dia, e cada uma mostra quantos leads
  * responde.
  */
-type Visao = 'abertos' | 'sem_passo' | 'urgentes' | 'repescagem' | 'fechados' | 'perdidos' | 'todos'
+type Visao =
+  | 'hoje'
+  | 'abertos'
+  | 'recorrentes'
+  | 'sem_passo'
+  | 'urgentes'
+  | 'atencao'
+  | 'repescagem'
+  | 'fechados'
+  | 'perdidos'
+  | 'todos'
 type Coluna = 'familia' | 'prazo' | 'proximo' | 'ultimo' | 'entrada' | 'encerrado'
 type Ordem = { coluna: Coluna; direcao: 'asc' | 'desc' }
 
-const VISOES: { id: Visao; rotulo: string; filtro: (l: Lead) => boolean; ordem: Ordem }[] = [
+/**
+ * "PARA HOJE" É A PRIMEIRA VISÃO, e a que abre (01/12/2026): a fila de hoje saiu
+ * do Início e mora aqui, em grupos (`FilaDeHoje`) — o vendedor dá uma lida na
+ * tela inicial e vem para os leads.
+ */
+const VISOES: { id: Visao; rotulo: string; filtro: (l: Lead, hoje: string) => boolean; ordem: Ordem }[] = [
+  {
+    id: 'hoje',
+    rotulo: 'Para hoje',
+    filtro: (l, hoje) => grupoDoHoje(l, hoje) !== null,
+    ordem: { coluna: 'prazo', direcao: 'asc' },
+  },
   { id: 'abertos', rotulo: 'Abertos', filtro: estaAberto, ordem: { coluna: 'prazo', direcao: 'asc' } },
+  {
+    id: 'recorrentes',
+    rotulo: 'Recorrentes',
+    filtro: (l) => estaAberto(l) && l.lembreteVencido,
+    ordem: { coluna: 'prazo', direcao: 'asc' },
+  },
   {
     id: 'sem_passo',
     rotulo: 'Sem próximo passo',
-    filtro: (l) => estaAberto(l) && !l.proximoRetornoEm,
+    // O lembrete de 10 dias também é próximo passo (01/12/2026).
+    filtro: (l) => estaAberto(l) && !l.proximoRetornoEm && !l.proximoLembreteEm,
     ordem: { coluna: 'prazo', direcao: 'asc' },
   },
   {
     id: 'urgentes',
     rotulo: 'Urgentes',
     filtro: (l) => estaAberto(l) && l.prioridade === 'urgente',
+    ordem: { coluna: 'prazo', direcao: 'asc' },
+  },
+  {
+    id: 'atencao',
+    rotulo: 'Atenção',
+    filtro: (l) => estaAberto(l) && l.prioridade === 'atencao',
     ordem: { coluna: 'prazo', direcao: 'asc' },
   },
   {
@@ -142,14 +178,14 @@ export function LeadsDoCrm() {
   const linhas = useMemo(
     () =>
       filtrados
-        .filter(visao.filtro)
+        .filter((l) => visao.filtro(l, hoje))
         .sort(
           (a, b) =>
             comparar(valorDaColuna(a, ordem.coluna), valorDaColuna(b, ordem.coluna), ordem.direcao) ||
             comparar(a.prazoVenda, b.prazoVenda, 'asc') ||
             a.id.localeCompare(b.id),
         ),
-    [filtrados, visao, ordem],
+    [filtrados, visao, ordem, hoje],
   )
 
   const paginas = Math.max(1, Math.ceil(linhas.length / POR_PAGINA))
@@ -162,7 +198,7 @@ export function LeadsDoCrm() {
     setParams(
       (antes) => {
         const p = new URLSearchParams(antes)
-        if (id === 'abertos') p.delete('visao')
+        if (id === VISOES[0]!.id) p.delete('visao')
         else p.set('visao', id)
         return p
       },
@@ -201,7 +237,7 @@ export function LeadsDoCrm() {
       <div className="-mx-4 mt-5 overflow-x-auto px-4 md:mx-0 md:px-0">
         <div role="tablist" aria-label="Visões dos leads" className="flex min-w-max gap-1 border-b border-border">
           {VISOES.map((v) => {
-            const n = filtrados.filter(v.filtro).length
+            const n = filtrados.filter((l) => v.filtro(l, hoje)).length
             const ativa = v.id === visao.id
             return (
               <button
@@ -280,6 +316,15 @@ export function LeadsDoCrm() {
 
       {carregando ? (
         <p className="py-16 text-center text-sm text-muted-foreground">Carregando os leads…</p>
+      ) : visao.id === 'hoje' ? (
+        <FilaDeHoje
+          leads={filtrados}
+          hoje={hoje}
+          mostrarVendedor={comVendedor}
+          leadAberto={leadAberto}
+          onAbrir={(id) => abrirLead(id)}
+          onContato={(l) => registrarContato(l)}
+        />
       ) : linhas.length === 0 ? (
         <div className="mt-4 rounded-painel border border-dashed border-border px-6 py-14 text-center">
           <p className="font-bold">Nenhum lead nesta visão.</p>
@@ -483,6 +528,8 @@ function LinhaDaTabela({
           <span className="text-muted-foreground">—</span>
         ) : lead.proximoRetornoEm ? (
           <PilulaRetorno quando={lead.proximoRetornoEm} hoje={hoje} />
+        ) : lead.proximoLembreteEm ? (
+          <PilulaLembrete lead={lead} hoje={hoje} />
         ) : (
           <span className="text-xs font-semibold text-atencao-tinta">Sem próximo passo</span>
         )}
