@@ -1286,6 +1286,51 @@ export type Database = {
         }
         Relationships: []
       }
+      metas_de_venda: {
+        Row: {
+          created_at: string
+          definido_por: string
+          id: string
+          pessoa_id: string | null
+          updated_at: string
+          vale_desde: string
+          valor: number
+        }
+        Insert: {
+          created_at?: string
+          definido_por: string
+          id?: string
+          pessoa_id?: string | null
+          updated_at?: string
+          vale_desde: string
+          valor: number
+        }
+        Update: {
+          created_at?: string
+          definido_por?: string
+          id?: string
+          pessoa_id?: string | null
+          updated_at?: string
+          vale_desde?: string
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "metas_de_venda_definido_por_fkey"
+            columns: ["definido_por"]
+            isOneToOne: false
+            referencedRelation: "pessoas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "metas_de_venda_pessoa_id_fkey"
+            columns: ["pessoa_id"]
+            isOneToOne: false
+            referencedRelation: "pessoas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notificacoes_vistas: {
         Row: {
           created_at: string
@@ -1996,6 +2041,7 @@ export type Database = {
           fase: string | null
           id: string | null
           interesse_new_born: boolean | null
+          lembrete_vencido: boolean | null
           lote_em_teste: boolean | null
           lote_id: string | null
           mae_nome: string | null
@@ -2010,6 +2056,7 @@ export type Database = {
           prazo_venda: string | null
           primeiro_contato_em: string | null
           prioridade: string | null
+          proximo_lembrete_em: string | null
           proximo_retorno_em: string | null
           retorno_atrasado: boolean | null
           situacao: Database["public"]["Enums"]["situacao_lead"] | null
@@ -2324,6 +2371,10 @@ export type Database = {
         Args: { p_caso_etapa_id: string; p_mensagem: string }
         Returns: undefined
       }
+      definir_meta_de_venda: {
+        Args: { p_pessoa_id: string; p_valor: number }
+        Returns: undefined
+      }
       definir_minha_foto: { Args: { p_foto_path: string }; Returns: undefined }
       definir_oferta_comercial: {
         Args: {
@@ -2355,6 +2406,16 @@ export type Database = {
         Args: { p_maternidade_id: string; p_pessoa_id: string }
         Returns: undefined
       }
+      desempenho_do_comercial: {
+        Args: { p_fim: string; p_inicio: string }
+        Returns: {
+          casos_vendidos: number
+          contatos: number
+          dia: string
+          pessoa_id: string
+          vendido: number
+        }[]
+      }
       desfazer_importacao_de_leads: {
         Args: { p_lote_id: string }
         Returns: Json
@@ -2374,6 +2435,7 @@ export type Database = {
       }
       dia_da_regua_de_pontos: { Args: never; Returns: string }
       dias_de_prazo_da_venda: { Args: never; Returns: number }
+      dias_entre_lembretes: { Args: never; Returns: number }
       disparar_sync_calendar: { Args: never; Returns: string }
       dispensar_etapa: {
         Args: { p_caso_etapa_id: string; p_motivo?: string }
