@@ -447,6 +447,11 @@ fechar_lead(p_lead_id, ..., p_vendas, p_contrato, ...) -- cria o caso + venda + 
 casos_parecidos_do_lead(p_lead_id)              -- o caso que já está na agenda, para ligar em vez de duplicar
 definir_vendedor_da_maternidade(p_maternidade_id, p_pessoa_id) -- tela Equipe
 
+-- a importação da planilha PAINEL DE VENDAS (01/12/2026; ver seção 13) — telas Comercial E Equipe
+importar_leads(p_abas, p_linhas)                 -- um lote EM TESTE; um telefone, um lead; nada fora do CRM
+desfazer_importacao_de_leads(p_lote_id)          -- apaga os leads do lote que ninguém mexeu
+liberar_importacao_de_leads(p_lote_id)           -- tira do teste: os leads passam a poder virar caso
+
 -- despesas do caso (12/09/2026; ver seção 13)
 registrar_despesa(p_caso_id, p_tipo, p_valor, p_pessoa_id, p_momento, p_descricao)
 remover_despesa(p_despesa_id, p_motivo)                 -- não existe editar
@@ -2413,6 +2418,38 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
   As referências (Pipedrive, Close, HubSpot, Attio, Twenty, Kommo) e o que veio de cada uma estão no
   doc; o "app dashboard shell" que o gestor mandou é referência de ESTRUTURA, feito com as peças da
   casa — sem shadcn nem lucide —, e os gráficos dele são da futura página de Desempenho.
+  **O EDITAR DO LEAD QUEBRAVA, E O TELEFONE GANHOU O NONO DÍGITO** (01/12/2026, migration
+  `20261201055733`). `editar_lead` montava a lista de campos do evento com `v_campos || 'dpp'`, e
+  o literal sem tipo era lido como ARRAY ("malformed array literal"): toda edição que mudava algum
+  campo falhava — o "erro de banco" no botão Editar do CRM. Virou `array_append`, e nasceu
+  `editar_lead.test.sql` (nenhum teste cobria a função). **Ao montar `text[]` em PL/pgSQL, use
+  `array_append`, nunca `|| 'literal'`.** E `normalizar_telefone` passou a pôr o 9 no celular de
+  oito dígitos (começa com 6–9; fixo, com 2–5, fica): 30% dos celulares da planilha vinham sem ele,
+  e o mesmo número virava dois leads. Os leads que existiam foram acertados na migration.
+  **A IMPORTAÇÃO DA PLANILHA** (01/12/2026, fase A3, migration `20261201055739`; pedido do gestor:
+  "fuçar bastante no sistema e começar a ver os erros e acertos"). A preocupação do usuário, com
+  todas as letras: os leads NÃO PODEM encher a agenda de coisas que ainda não são certas. Por isso:
+  * **IMPORTAR NÃO CRIA NADA FORA DO CRM** — nem caso, nem etapa, nem retorno (o retorno é o único
+    item de lead na Agenda do CRM). `importacao_de_leads.test.sql` (I5) trava isso.
+  * **A IMPORTAÇÃO NASCE EM TESTE** (`lotes_de_leads.liberado_em` nulo), e lead de lote em teste
+    NÃO VIRA CASO: `fechar_lead` o recusa e `marcar_lead_ganho` recusa ligá-lo a um caso — ele fecha
+    SEM caso. Quando o comercial passar a usar o CRM de verdade, a gestão LIBERA o lote
+    (`liberar_importacao_de_leads`, um gesto com evento). A trava é `lead_em_teste`, interna.
+  * **CADA IMPORTAÇÃO É UM LOTE E SE DESFAZ**: `desfazer_importacao_de_leads` apaga os leads do lote
+    que ninguém mexeu (sem contato, sem evento, sem caso); o mexido fica. Por isso a importação NÃO
+    grava evento por lead — um evento do lote (`leads_importados`, só contagens), e outro ao desfazer.
+  * **NADA DE DATA INVENTADA (3.4)**: a planilha não diz quando a venda fechou nem a hora de cada
+    contato. O lead encerrado PELA planilha fica com `encerrado_em` NULO (a constraint
+    `leads_encerrado_tem_carimbo` aceita isso só com `lote_id`), para não cair no "fechados no mês";
+    e os contatos da planilha NÃO viram `contatos_do_lead`. O que a planilha dizia fica num retrato,
+    `leads_da_planilha` (Whats, 1º retorno, último contato, retornos da repescagem, pendência,
+    prioridade, responsável, resultado, a aba e a linha), que a ficha mostra.
+  * **UM TELEFONE, UM LEAD**: o repetido na planilha e o telefone que já está no CRM (aberto OU
+    encerrado) ficam de fora — importar de novo a mesma planilha não cria nada.
+  * **QUEM IMPORTA É A GESTÃO** (telas Comercial e Equipe). As mensagens de erro dizem só a aba e a
+    linha — erro de banco vai para o log, e nome e telefone não.
+  * A view ganhou `lote_em_teste` e `encerrado_na_planilha` (DROP + CREATE: o `l.*` só pega coluna
+    nova recriando).
 - **A TELA COMERCIAL** (01/10/2026, migrations `20261001001602` e `20261001001607`) é a sétima,
   do padrão dos papéis `comercial` e `gestao`. **Desde 01/10/2026 (migration
   `20261001143922`) ela abre o RELATÓRIO EXTERNO INTEIRO** — `exigir_operacao` aceita a tela
