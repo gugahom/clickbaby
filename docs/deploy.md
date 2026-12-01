@@ -84,16 +84,25 @@ front no ar quando o banco já tem as migrations dele.
 
 1. O fluxo roda `supabase db push --dry-run` contra o remoto.
 2. **Nenhuma migration pendente** → constrói e publica o front. Pronto.
-3. **Há migration pendente** → o fluxo **para em vermelho**, com a lista no
-   resumo da execução, e o front **não** vai ao ar (o site segue na versão
-   anterior, que funciona com o banco atual). O GitHub manda e-mail.
-4. Quem aprova lê o SQL no PR e vai em **Actions → Publicar → Run workflow**,
-   marca **"Aplicar as migrations pendentes"** e roda. O fluxo aplica, publica o
-   front e roda `npm run seguranca`.
+3. **Há migration pendente e o PR tem a etiqueta `migration`** (desde
+   01/12/2026) → o MERGE é a aprovação: o fluxo aplica a migration, publica o
+   front e roda `npm run seguranca`, sozinho e nessa ordem. A etiqueta só vale
+   para o PR daquele merge e só para as migrations que ele ACRESCENTOU — uma
+   migration pendente que veio de outro lugar não passa de carona. A lógica é
+   `scripts/aprovacao-das-migrations.sh`.
+4. **Há migration pendente sem a etiqueta** → o fluxo **para em vermelho**, com a
+   lista no resumo da execução, e o front **não** vai ao ar (o site segue na
+   versão anterior, que funciona com o banco atual). O GitHub manda e-mail.
+   Quem aprova lê o SQL no PR e vai em **Actions → Publicar → Run workflow**,
+   marca **"Aplicar as migrations pendentes"** e roda.
 
-A aprovação continua humana, como sempre foi (CLAUDE.md, seções 11 e 12) — o
-botão é a aprovação. Subir a migration à mão, do jeito antigo, também vale:
-depois dele, um "Run workflow" sem marcar nada só publica o front.
+A aprovação continua humana, como sempre foi (CLAUDE.md, seções 11 e 12): quem
+mergeia um PR com a etiqueta leu o SQL nele, e o botão continua para o resto.
+**Quem abre o PR com migration põe a etiqueta**; sem ela, o merge cai no caminho
+antigo (vermelho e botão), que é o lado seguro. Até 30/11 só existia o botão, e
+todo merge com migration ficava vermelho — o alarme tinha virado rotina.
+Subir a migration à mão, do jeito antigo, também vale: depois dele, um "Run
+workflow" sem marcar nada só publica o front.
 
 **Edge Functions continuam fora** deste fluxo: deploy manual, só quando mudam
 (`npx supabase functions deploy <nome>`). Se uma função nova depender de uma

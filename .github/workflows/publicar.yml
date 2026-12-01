@@ -10,14 +10,25 @@
 #
 #   1. VERIFICAR — `supabase db push --dry-run` contra o remoto.
 #   2. Se NÃO há migration pendente → PUBLICAR o front (build + wrangler).
-#      Se HÁ → o fluxo PARA, com o dry-run no resumo, e o front NÃO vai ao ar.
-#      O vermelho é de propósito: o GitHub manda e-mail, e alguém precisa olhar.
-#   3. A APROVAÇÃO é humana, como sempre foi neste projeto (CLAUDE.md, seções
-#      11 e 12): depois de ler o dry-run, rodar este fluxo pelo botão "Run
-#      workflow" com "Aplicar as migrations pendentes" marcado. Aí ele aplica,
-#      publica o front e roda `npm run seguranca`.
-#      O botão e não um "environment" com aprovador: aprovação obrigatória por
-#      environment não existe em repositório privado no plano gratuito.
+#   3. Se HÁ, ela precisa estar APROVADA — e a aprovação é humana, como sempre
+#      foi neste projeto (CLAUDE.md, seções 11 e 12). Desde 01/12/2026 há dois
+#      jeitos de aprovar:
+#        a) O MERGE É A APROVAÇÃO: o PR que traz a migration tem a etiqueta
+#           `migration`. Quem mergeia leu o SQL no PR; ao chegar na main, o
+#           fluxo aplica, publica o front e roda `npm run seguranca`, sozinho.
+#           A etiqueta só vale para o PR daquele merge (o commit da main tem
+#           de ser o merge dele) e só para as migrations que o PR ACRESCENTOU:
+#           migration pendente que veio de outro lugar não passa por ela.
+#        b) O BOTÃO, como antes: "Run workflow" com "Aplicar as migrations
+#           pendentes" marcado — para o que chegou à main sem a etiqueta.
+#      Sem aprovação nenhuma, o fluxo PARA em vermelho e o front NÃO vai ao ar:
+#      é a rede contra a migration que entrou na main por engano.
+#      Até 30/11 só existia o botão, e TODO merge com migration ficava vermelho
+#      e mandava e-mail antes de alguém apertar — o vermelho virou rotina, e
+#      alarme de rotina é alarme que ninguém lê.
+#      Botão e etiqueta, e não um "environment" com aprovador: aprovação
+#      obrigatória por environment não existe em repositório privado no plano
+#      gratuito.
 #
 # Subir a migration À MÃO (do jeito de antes) continua valendo: o próximo
 # "Run workflow", sem marcar nada, vê que não há pendência e só publica.
@@ -50,6 +61,9 @@ on:
 
 permissions:
   contents: read
+  # Para ler as etiquetas e os arquivos do PR que gerou o push (aprovação pelo
+  # merge). Só leitura: o fluxo não escreve nada no GitHub.
+  pull-requests: read
 
 # Uma publicação de cada vez, e nenhuma cancelada no meio: um `db push` cortado
 # ao meio é o pior estado possível.
@@ -68,6 +82,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       pendentes: ${{ steps.dry_run.outputs.pendentes }}
+      aprovado: ${{ steps.aprovacao.outputs.aprovado }}
     steps:
       - uses: actions/checkout@v5
 
@@ -107,27 +122,43 @@ jobs:
               echo "$pendentes" | sed 's/^/- `/; s/$/`/'
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+          # A lista vai para o passo da aprovação num arquivo do mesmo job.
+          printf '%s\n' "$pendentes" > pendentes.txt
           if [ -z "$pendentes" ]; then
             echo "pendentes=false" >> "$GITHUB_OUTPUT"
           else
             echo "pendentes=true" >> "$GITHUB_OUTPUT"
           fi
 
+      # QUEM APROVOU (01/12/2026). No botão, a caixa marcada. No push, o PR cujo
+      # merge É este commit, com a etiqueta `migration` — e só se TODA migration
+      # pendente foi acrescentada por ele. Qualquer dúvida (API fora do ar, PR
+      # sem etiqueta, migration que não é do PR) cai em "não aprovado", que é o
+      # lado seguro: o fluxo para, como antes.
+      - name: Aprovação
+        id: aprovacao
+        if: steps.dry_run.outputs.pendentes == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APLICAR: ${{ inputs.aplicar_migrations }}
+        run: bash scripts/aprovacao-das-migrations.sh
+
       - name: Parar se há migration e ninguém aprovou
-        if: steps.dry_run.outputs.pendentes == 'true' && inputs.aplicar_migrations != true
+        if: steps.dry_run.outputs.pendentes == 'true' && steps.aprovacao.outputs.aprovado != 'true'
         run: |
           {
             echo
             echo "### O front NÃO foi publicado"
             echo "Ele depende das migrations acima. Leia o SQL delas no PR e, se estiver certo,"
             echo "rode **Actions → Publicar → Run workflow** com **Aplicar as migrations pendentes** marcado."
+            echo "(Com a etiqueta \`migration\` no PR, o merge já faz isto sozinho.)"
           } >> "$GITHUB_STEP_SUMMARY"
           echo "::error::Há migration pendente sem aprovação — o front não foi publicado. Ver o resumo do fluxo."
           exit 1
 
   migrations:
     needs: verificar
-    if: needs.verificar.outputs.pendentes == 'true' && inputs.aplicar_migrations == true
+    if: needs.verificar.outputs.pendentes == 'true' && needs.verificar.outputs.aprovado == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
