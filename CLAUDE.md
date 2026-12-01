@@ -2977,10 +2977,13 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
    (13/10/2026, PR #121) DERRUBOU o Quadro: o Cloudflare publicou a tela que lia
    `anexos_da_etapa` antes de a migration subir (PGRST200). Desde então quem publica o
    front é `.github/workflows/publicar.yml`: dry-run a cada push na main; sem migration
-   pendente, publica; com, PARA em vermelho e espera alguém rodar "Run workflow" com
-   "Aplicar as migrations pendentes" — a aprovação manual da seção 11, no botão (aprovação
-   por environment não existe em repositório privado no plano gratuito). Depois de aplicar,
-   roda `npm run seguranca`. A publicação automática do Cloudflare fica DESLIGADA no painel
+   pendente, publica; com, só segue APROVADO — pelo MERGE de um PR com a etiqueta
+   `migration` (desde 01/12/2026; só vale para as migrations que aquele PR acrescentou,
+   `scripts/aprovacao-das-migrations.sh`) ou pelo botão "Run workflow" com "Aplicar as
+   migrations pendentes". Sem nenhum dos dois, PARA em vermelho. É a aprovação manual da
+   seção 11: quem mergeia leu o SQL no PR (aprovação por environment não existe em
+   repositório privado no plano gratuito). **PR com migration leva a etiqueta `migration`
+   ao ser aberto.** Depois de aplicar, roda `npm run seguranca`. A publicação automática do Cloudflare fica DESLIGADA no painel
    (ver `docs/deploy.md`); se alguém a religar, o buraco volta.
    **O deploy de Edge Function tem o mesmo buraco, e é PIOR de enxergar.** Em 04/09/2026 a
    `admin-pessoas` estava publicada e ATIVA, e mesmo assim o cadastro pela tela nunca
