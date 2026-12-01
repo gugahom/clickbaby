@@ -5,7 +5,8 @@
 --   E2 — a edição de um caso ligado ao Google: nomes em maiúsculas, previsão
 --        nova, histórico sem nomes, e a marca para o sync atualizar o evento.
 --   E3 — nada mudou não marca nada; bebê vazio é o mesmo que "BEBÊ".
---   E4 — New Born só se marca, e marcar cria a etapa.
+--   E4 — marcar o New Born cria a etapa; desmarcar (desde 30/11/2026) desliga
+--        a marca e dispensa a etapa — ver editar_caso_tira_adicional.test.sql.
 --   E5 — maternidade nova traz a cor da regra.
 --   E6 — cancelado não se edita.
 --   S1 — enquanto marcado, o sync não relê o evento (nem para cancelar).
@@ -163,7 +164,7 @@ select pg_temp.sair();
 
 
 -- =============================================================================
--- E4. New Born só se marca
+-- E4. New Born: marca e, desde 30/11/2026, desmarca
 -- =============================================================================
 
 select pg_temp.como('gestao.ec@clickbaby.test');
@@ -175,8 +176,8 @@ select is(
   (select c.click_home::text || '/' || count(ce.id) from public.casos c
      left join public.caso_etapas ce on ce.caso_id = c.id and ce.tipo = 'click_home'
     where c.id = pg_temp.caso('BIA') group by c.click_home),
-  'true/1',
-  'E4: marcar cria a etapa; desmarcar aqui não desfaz (o caminho é dispensar na seção)'
+  'false/1',
+  'E4: marcar cria a etapa; desmarcar desliga a marca e deixa a etapa (dispensada)'
 );
 
 

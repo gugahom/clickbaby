@@ -410,8 +410,8 @@ marcar_click_home_enviado(p_caso_etapa_id)       -- "Enviado à família", só n
 
 -- esteira do fotolivro (10 fases; ver seção 13)
 mover_album(p_caso_etapa_id, p_fase)             -- escreve fase E status juntos
-enviar_fotolivro_para_aprovacao(p_caso_etapa_id, p_link, p_capa) -- capa + link + fase, juntos
-marcar_fotolivro_enviado(p_caso_etapa_id)        -- "Enviado ao cliente"; atendimento/adm
+enviar_fotolivro_para_aprovacao(p_caso_etapa_id, p_link, p_capa, p_fase) -- capa + link + fase da prova, juntos (27/11/2026)
+marcar_fotolivro_enviado(p_caso_etapa_id)        -- sem uso na tela desde 27/11/2026: mover para "aguardando aprovação" carimba o envio
 
 -- os anexos dos "Pedidos" do vídeo, do Foto/Livro e do New Born (13/10/2026; ver seção 13)
 registrar_anexo_da_etapa(p_caso_etapa_id, p_caminho, p_nome) -- o arquivo já subiu ao bucket `pedidos`
@@ -425,7 +425,7 @@ mover_fase_de_campo(p_caso_etapa_id, p_fase)     -- só entrada e nascimento; qu
 
 -- caso
 criar_caso(p_mae_nome, p_bebe_nome, p_pacote_id, p_maternidade_id, p_previsao_em, p_click_home) -- pelo calendário; tela Comercial (24/11/2026; antes adm)
-editar_caso(p_caso_id, p_mae_nome, p_bebe_nome, p_pacote_id, p_maternidade_id, p_previsao_em, p_click_home) -- idem; o Google acompanha (30/09/2026)
+editar_caso(p_caso_id, p_mae_nome, p_bebe_nome, p_pacote_id, p_maternidade_id, p_previsao_em, p_click_home) -- idem; o Google acompanha (30/09/2026); desmarcar New Born/Foto/Livro dispensa (30/11/2026)
 registrar_termo(p_caso_id, p_termo)              -- termo de uso de imagem; atendimento/adm
 registrar_avaliacao(p_caso_id)                   -- avaliação da família; atendimento/adm
 mover_para_uti(p_caso_id) / retornar_da_uti(p_caso_id)  -- congela o SLA
@@ -1264,7 +1264,11 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
 - **Etapas**: iniciar/pausar/concluir, handoff, rendição, aviso, estação (`pc-1`,
   anotável tanto nas seções laterais quanto na lista de etapas do card — a edição de
   FOTOS não tem seção, então lá era o único lugar possível, e até 06/09/2026 o campo
-  aparecia sem ser editável),
+  aparecia sem ser editável). **O PC TAMBÉM APARECE NA FITA DO CARD** (26/11/2026, pedido do
+  gestor: "olhar na televisão e já ver em qual computador foram importadas as fotos" — o mesmo
+  parto chegava a ser importado duas vezes no mesmo PC): monitor + "pc-1" dentro da pílula da
+  etapa, na fita completa e no resumo do modo TV (`PcDaEtapa`, em `TrilhasDoCaso.tsx`), só
+  leitura — anotar continua na linha da etapa,
   **dispensar** (não vai acontecer) e **acrescentar** fora do pacote — inclusive
   `encontro_irmaos`, `saida_uti` e `alta`, que nenhum pacote traz de fábrica.
   **A RENDIÇÃO SE TIRA** (21/09/2026, pedido do gestor). O menu da etapa ganha "Tirar
@@ -1489,6 +1493,19 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
   a PROVA da aprovação; e não trava a confirmação da entrega. Apagar um link errado continua em
   "Links do caso". Os nomes dos tipos de link são uma tabela só, `lib/rotulos-de-link.ts`, que o
   histórico também lê ("Registrou um link de entrega · Foto/Livro", e não "album").
+  **O SINO DO FOTO/LIVRO E A PROVA FORA DE ENTREGÁVEIS** (27/11/2026, pedido do gestor,
+  migrations `20261127120001` e `20261127120002`). O sino chama, por MARCA NA PESSOA (caixa
+  "Sino do Foto/Livro" no Gerenciar da Equipe, como o New Born): quem DIAGRAMA em "Aguardando
+  diagramação" e em "Pedido de alterações"; quem MANDA A PROVA em "Enviar para aprovação" e na
+  coluna nova **"Alterações realizadas — enviar ao cliente"**; quem PAGA A GRÁFICA em "Aprovado
+  pelo cliente". Some quando o card muda de coluna. **A PROVA NÃO PASSA MAIS POR ENTREGÁVEIS**
+  (decisão do gestor: quem a manda é quem o sino chama, não o ADM): terminar a diagramação leva
+  a "Enviar para aprovação", e a prova corrigida a "Alterações realizadas" — as duas pelo
+  diálogo de capa e link (`FASES_ALBUM_DA_PROVA`; na segunda ele abre com a capa e o link da
+  rodada anterior, para manter ou trocar) —, e quem mandou move para "Aguardando aprovação do
+  cliente", que CARIMBA `fotolivro_enviado_em/_por` dentro de `mover_album`. Nas duas colunas
+  da prova o ✓ do cartão é esse gesto. Os livros que estavam na fila do ADM foram para "Enviar
+  para aprovação" na própria migration. Entregáveis segue com o LIVRO PRONTO.
 - **A SEÇÃO CLICK HOME** (22/09/2026, pedido do gestor, migrations `20260922212852` e
   `20260922212901`). O ensaio newborn na casa da família ganhou o mesmo arranjo do vídeo e do
   fotolivro — cartão na coluna da direita, seletor de fase, play/pause, ficha, quadro por
@@ -2817,10 +2834,15 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
   (`quadro_casos` pelo `dia` e pelo `vence_em`, `caso_etapas` pela `previsao_em`) mais
   `feriados`, com `buscarTudo` e ordenação total. Quatro tipos de item, uma cor cada (a legenda
   é também o filtro): PARTO (previsão do caso; "Nasceu" esmaecido quando já nasceu; rascunho
-  marcado), HORA MARCADA (banho, fechamento e as outras de campo, com o responsável), ENTREGA
-  COMBINADA (vídeo, Foto/Livro, New Born — o `previsao_em` da seção lateral) e PRAZO DO PACOTE
-  (só de caso ainda não ENVIADO; vermelho quando venceu). Cancelado não aparece; o nascimento
-  não vira item de etapa, porque o caso já é o item do parto.
+  marcado), HORA MARCADA (banho, fechamento e as outras de campo, com o responsável) e ENTREGA
+  COMBINADA (vídeo, Foto/Livro, New Born — o `previsao_em` da seção lateral). Cancelado não
+  aparece; o nascimento não vira item de etapa, porque o caso já é o item do parto.
+  **O PRAZO DO PACOTE SAIU** (26/11/2026, pedido do gestor: "deixar realmente um espelho do
+  Google"): ele entrava no dia como mais um item e o dia passava a ter mais coisas que a agenda
+  do Google, que a equipe usa para conferir. O prazo continua no Quadro, no card e nos
+  relatórios. **O "+N MAIS" DO MÊS ABRE A LISTA DO DIA num pop-up por cima da célula**, como no
+  Google (`ListaDoDia`, em `Visoes.tsx`), em vez de levar à visão do Dia; o número do dia, dentro
+  dele, continua levando.
   **O DESENHO É O DO EXEMPLO QUE O GESTOR MANDOU** (30/09/2026, "nosso calendário vai virar"
   um `EventManager` de shadcn), feito com as PEÇAS DA CASA — o exemplo traria sete pacotes
   (Radix, cva, lucide…) e um segundo sistema de botões, diálogos e selects; é o arranjo do sino
@@ -2912,6 +2934,16 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
   partes separadas por `<br>`). A lista de marcações tem espelho nos dois lados.
   **"COR NA AGENDA" SAIU** do detalhe e do cartão de hover no mesmo dia (pedido do gestor): a
   cor continua no item e na pílula, que é onde ela se lê.
+  **O "EDITAR CASO" TAMBÉM TIRA O NEW BORN E O FOTO/LIVRO** (30/11/2026, pedido do gestor:
+  "fazer também os downgrades do pacote, quando tem uma desistência", migration
+  `20261130120001`). Até aqui as duas caixas só MARCAVAM e ficavam presas ("dispense na
+  seção"). Agora desmarcar e salvar DISPENSA a etapa (motivo "Desistência do …") e, no New Born,
+  desliga `casos.click_home` — o "+ NEW BORN" some do título do Google pela trigger de sempre.
+  Marcar de novo REABRE a mesma etapa dispensada, sem criar outra. O que já foi ENTREGUE
+  (etapa concluída) não sai, e o Foto/Livro do MASTER + ÁLBUM não sai só desmarcando: o
+  downgrade é trocar o pacote e então desmarcar. O New Born "está no caso" pela marca OU pela
+  etapa aberta (a venda do modo comercial cria a etapa sem a marca). Desmarcada uma caixa que o
+  caso tinha, a linha fica âmbar dizendo "Ao salvar, … sai do caso".
   **O FORMULÁRIO ABRE LARGO, EM DUAS COLUNAS** (30/09/2026, pedido do gestor: "não gosto de ele
   ficar extenso verticalmente e ter que ter scroll"): `Dialogo` ganhou `largo`; à esquerda o que
   é o título do evento e a prévia do Google, à direita adicionais, termo e observações. E o
@@ -2980,10 +3012,13 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
    (13/10/2026, PR #121) DERRUBOU o Quadro: o Cloudflare publicou a tela que lia
    `anexos_da_etapa` antes de a migration subir (PGRST200). Desde então quem publica o
    front é `.github/workflows/publicar.yml`: dry-run a cada push na main; sem migration
-   pendente, publica; com, PARA em vermelho e espera alguém rodar "Run workflow" com
-   "Aplicar as migrations pendentes" — a aprovação manual da seção 11, no botão (aprovação
-   por environment não existe em repositório privado no plano gratuito). Depois de aplicar,
-   roda `npm run seguranca`. A publicação automática do Cloudflare fica DESLIGADA no painel
+   pendente, publica; com, só segue APROVADO — pelo MERGE de um PR com a etiqueta
+   `migration` (desde 01/12/2026; só vale para as migrations que aquele PR acrescentou,
+   `scripts/aprovacao-das-migrations.sh`) ou pelo botão "Run workflow" com "Aplicar as
+   migrations pendentes". Sem nenhum dos dois, PARA em vermelho. É a aprovação manual da
+   seção 11: quem mergeia leu o SQL no PR (aprovação por environment não existe em
+   repositório privado no plano gratuito). **PR com migration leva a etiqueta `migration`
+   ao ser aberto.** Depois de aplicar, roda `npm run seguranca`. A publicação automática do Cloudflare fica DESLIGADA no painel
    (ver `docs/deploy.md`); se alguém a religar, o buraco volta.
    **O deploy de Edge Function tem o mesmo buraco, e é PIOR de enxergar.** Em 04/09/2026 a
    `admin-pessoas` estava publicada e ATIVA, e mesmo assim o cadastro pela tela nunca
