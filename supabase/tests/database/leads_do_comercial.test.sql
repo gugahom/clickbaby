@@ -99,8 +99,8 @@ select pg_temp.sair();
 
 select is(
   (select telefone from public.leads where mae_nome = 'Mae UM'),
-  '+554198765432',
-  'L2: o telefone é normalizado'
+  '+5541998765432',
+  'L2: o telefone é normalizado (o celular sem o 9 ganha o nono dígito)'
 );
 select is(
   (select vendedor_id from public.leads where mae_nome = 'Mae UM'),
@@ -116,7 +116,7 @@ select is(
 );
 select is(
   (select public.criar_lead('Mae UM REPETIDA', '+55 41 9876-5432')->>'id'),
-  pg_temp.lead('+554198765432')::text,
+  pg_temp.lead('+5541998765432')::text,
   'L2: telefone com lead aberto devolve o existente'
 );
 
@@ -128,26 +128,26 @@ select throws_ok(
 );
 
 -- L4
-select public.registrar_contato_do_lead(pg_temp.lead('+554198765432'), 'whatsapp', 'sem_resposta', null,
+select public.registrar_contato_do_lead(pg_temp.lead('+5541998765432'), 'whatsapp', 'sem_resposta', null,
                                         now() + interval '2 days');
 select pg_temp.sair();
 
 select ok(
-  (select situacao = 'em_contato' and proximo_retorno_em > now() from public.leads where id = pg_temp.lead('+554198765432')),
+  (select situacao = 'em_contato' and proximo_retorno_em > now() from public.leads where id = pg_temp.lead('+5541998765432')),
   'L4: o primeiro contato tira de "novo" e agenda o retorno'
 );
 select is(
-  (select fase::text from public.contatos_do_lead where lead_id = pg_temp.lead('+554198765432')),
+  (select fase::text from public.contatos_do_lead where lead_id = pg_temp.lead('+5541998765432')),
   'venda',
   'L4: com o prazo pela frente, o contato é da fase de venda'
 );
 
 select pg_temp.como('comercial.lead@clickbaby.test');
-select public.registrar_contato_do_lead(pg_temp.lead('+554198765432'), 'ligacao', 'mandou_proposta');
+select public.registrar_contato_do_lead(pg_temp.lead('+5541998765432'), 'ligacao', 'mandou_proposta');
 select pg_temp.sair();
 
 select ok(
-  (select situacao = 'negociando' and proximo_retorno_em is null from public.leads where id = pg_temp.lead('+554198765432')),
+  (select situacao = 'negociando' and proximo_retorno_em is null from public.leads where id = pg_temp.lead('+5541998765432')),
   'L4: proposta enviada vira negociação, e o retorno cumprido sai'
 );
 
@@ -157,12 +157,12 @@ select public.criar_lead('Mae REPESCAGEM', '41 91111-2222', ((now() at time zone
 select public.criar_lead('Mae URGENTE', '41 91111-3333', ((now() at time zone 'America/Sao_Paulo')::date + 11), null, 'vendedor');
 
 select is(
-  (select prazo_venda from public.leads_do_comercial where telefone = '+554198765432'),
+  (select prazo_venda from public.leads_do_comercial where telefone = '+5541998765432'),
   ((now() at time zone 'America/Sao_Paulo')::date + 20),
   'L5: o prazo é a DPP menos 10 dias'
 );
 select is(
-  (select prioridade || '/' || fase from public.leads_do_comercial where telefone = '+554198765432'),
+  (select prioridade || '/' || fase from public.leads_do_comercial where telefone = '+5541998765432'),
   'normal/venda',
   'L5: 20 dias até o prazo é normal, na fase de venda'
 );
@@ -214,10 +214,10 @@ insert into public.casos (mae_nome, pacote_id, maternidade_id, previsao_em)
 values ('Mae LEAD CASO', (select id from public.pacotes where slug = 'standard'), pg_temp.maternidade(), now() + interval '20 days');
 
 select pg_temp.como('comercial.lead@clickbaby.test');
-select public.marcar_lead_ganho(pg_temp.lead('+554198765432'),
+select public.marcar_lead_ganho(pg_temp.lead('+5541998765432'),
                                 (select id from public.casos where mae_nome = 'Mae LEAD CASO'));
 select throws_ok(
-  $$ select public.reabrir_lead(pg_temp.lead('+554198765432'), 'engano') $$,
+  $$ select public.reabrir_lead(pg_temp.lead('+5541998765432'), 'engano') $$,
   'Este lead virou caso — cancele o caso em vez de reabrir o lead.',
   'L6: o que virou caso não reabre'
 );

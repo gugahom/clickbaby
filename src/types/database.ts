@@ -1023,6 +1023,7 @@ export type Database = {
           encerrado_em: string | null
           id: string
           interesse_new_born: boolean
+          lote_id: string | null
           mae_nome: string
           maternidade_id: string | null
           motivo_perda: Database["public"]["Enums"]["motivo_perda_lead"] | null
@@ -1045,6 +1046,7 @@ export type Database = {
           encerrado_em?: string | null
           id?: string
           interesse_new_born?: boolean
+          lote_id?: string | null
           mae_nome: string
           maternidade_id?: string | null
           motivo_perda?: Database["public"]["Enums"]["motivo_perda_lead"] | null
@@ -1067,6 +1069,7 @@ export type Database = {
           encerrado_em?: string | null
           id?: string
           interesse_new_born?: boolean
+          lote_id?: string | null
           mae_nome?: string
           maternidade_id?: string | null
           motivo_perda?: Database["public"]["Enums"]["motivo_perda_lead"] | null
@@ -1124,6 +1127,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "leads_lote_id_fkey"
+            columns: ["lote_id"]
+            isOneToOne: false
+            referencedRelation: "lotes_de_leads"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "leads_maternidade_id_fkey"
             columns: ["maternidade_id"]
             isOneToOne: false
@@ -1133,6 +1143,113 @@ export type Database = {
           {
             foreignKeyName: "leads_vendedor_id_fkey"
             columns: ["vendedor_id"]
+            isOneToOne: false
+            referencedRelation: "pessoas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      leads_da_planilha: {
+        Row: {
+          created_at: string
+          lead_id: string
+          linha: Json
+          lote_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          lead_id: string
+          linha?: Json
+          lote_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          lead_id?: string
+          linha?: Json
+          lote_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leads_da_planilha_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: true
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leads_da_planilha_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: true
+            referencedRelation: "leads_do_comercial"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leads_da_planilha_lote_id_fkey"
+            columns: ["lote_id"]
+            isOneToOne: false
+            referencedRelation: "lotes_de_leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lotes_de_leads: {
+        Row: {
+          abas: string[]
+          created_at: string
+          criado_por: string
+          desfeito_em: string | null
+          desfeito_por: string | null
+          id: string
+          liberado_em: string | null
+          liberado_por: string | null
+          resumo: Json
+          updated_at: string
+        }
+        Insert: {
+          abas?: string[]
+          created_at?: string
+          criado_por: string
+          desfeito_em?: string | null
+          desfeito_por?: string | null
+          id?: string
+          liberado_em?: string | null
+          liberado_por?: string | null
+          resumo?: Json
+          updated_at?: string
+        }
+        Update: {
+          abas?: string[]
+          created_at?: string
+          criado_por?: string
+          desfeito_em?: string | null
+          desfeito_por?: string | null
+          id?: string
+          liberado_em?: string | null
+          liberado_por?: string | null
+          resumo?: Json
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lotes_de_leads_criado_por_fkey"
+            columns: ["criado_por"]
+            isOneToOne: false
+            referencedRelation: "pessoas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lotes_de_leads_desfeito_por_fkey"
+            columns: ["desfeito_por"]
+            isOneToOne: false
+            referencedRelation: "pessoas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lotes_de_leads_liberado_por_fkey"
+            columns: ["liberado_por"]
             isOneToOne: false
             referencedRelation: "pessoas"
             referencedColumns: ["id"]
@@ -1875,9 +1992,12 @@ export type Database = {
           dias_para_prazo: number | null
           dpp: string | null
           encerrado_em: string | null
+          encerrado_na_planilha: boolean | null
           fase: string | null
           id: string | null
           interesse_new_born: boolean | null
+          lote_em_teste: boolean | null
+          lote_id: string | null
           mae_nome: string | null
           maternidade_id: string | null
           maternidade_nome: string | null
@@ -1941,6 +2061,13 @@ export type Database = {
             columns: ["criado_por"]
             isOneToOne: false
             referencedRelation: "pessoas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leads_lote_id_fkey"
+            columns: ["lote_id"]
+            isOneToOne: false
+            referencedRelation: "lotes_de_leads"
             referencedColumns: ["id"]
           },
           {
@@ -2228,6 +2355,10 @@ export type Database = {
         Args: { p_maternidade_id: string; p_pessoa_id: string }
         Returns: undefined
       }
+      desfazer_importacao_de_leads: {
+        Args: { p_lote_id: string }
+        Returns: Json
+      }
       devolver_para_a_agenda: {
         Args: {
           p_caso_id: string
@@ -2336,6 +2467,10 @@ export type Database = {
         }
         Returns: string
       }
+      importar_leads: {
+        Args: { p_abas: string[]; p_linhas: Json }
+        Returns: Json
+      }
       iniciar_etapa: { Args: { p_caso_etapa_id: string }; Returns: undefined }
       inicio_das_metricas: { Args: never; Returns: string }
       inserir_caso_novo: {
@@ -2364,6 +2499,11 @@ export type Database = {
           p_tipo: Database["public"]["Enums"]["etapa_tipo"]
         }
         Returns: Database["public"]["Enums"]["item_de_pontuacao"]
+      }
+      lead_em_teste: { Args: { p_lead_id: string }; Returns: boolean }
+      liberar_importacao_de_leads: {
+        Args: { p_lote_id: string }
+        Returns: undefined
       }
       liberar_para_entrega: { Args: { p_caso_id: string }; Returns: undefined }
       limpar_notificacoes_gerais: { Args: never; Returns: string }
