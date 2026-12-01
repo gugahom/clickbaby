@@ -452,6 +452,10 @@ importar_leads(p_abas, p_linhas)                 -- um lote EM TESTE; um telefon
 desfazer_importacao_de_leads(p_lote_id)          -- apaga os leads do lote que ninguém mexeu
 liberar_importacao_de_leads(p_lote_id)           -- tira do teste: os leads passam a poder virar caso
 
+-- a tela inicial do CRM (01/12/2026; ver seção 13)
+definir_meta_de_venda(p_pessoa_id, p_valor)      -- meta semanal em R$ (pessoa nula = time); linha nova; telas Comercial E Equipe
+desempenho_do_comercial(p_inicio, p_fim)         -- por pessoa e dia: vendido, casos com venda, contatos; tela Comercial
+
 -- despesas do caso (12/09/2026; ver seção 13)
 registrar_despesa(p_caso_id, p_tipo, p_valor, p_pessoa_id, p_momento, p_descricao)
 remover_despesa(p_despesa_id, p_motivo)                 -- não existe editar
@@ -2415,6 +2419,19 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
     linha — erro de banco vai para o log, e nome e telefone não.
   * A view ganhou `lote_em_teste` e `encerrado_na_planilha` (DROP + CREATE: o `l.*` só pega coluna
     nova recriando).
+  **A TELA INICIAL NOVA: LEMBRETE DE 10 DIAS, METAS E A SEMANA** (01/12/2026, desenho do gestor,
+  migration `20261201200637`).
+  * **O LEMBRETE RECORRENTE** ("a cada 10 dias esse lead precisa ser lembrado para o vendedor") é
+    DERIVADO na view: `proximo_lembrete_em` = último toque (último contato, ou a entrada do lead) +
+    `dias_entre_lembretes()` (10), e `lembrete_vencido`. Só na fase de VENDA e só SEM retorno
+    marcado — o retorno combinado manda mais, e depois do prazo quem chama é a repescagem.
+    Registrar contato empurra o lembrete. Nenhum job, nenhuma tabela de lembretes.
+  * **AS METAS SÃO EM R$, SEMANAIS** (`metas_de_venda`, decisão do gestor): por vendedor, e a do
+    time com `pessoa_id` nulo. Linha nova, nunca UPDATE: vale da segunda-feira em diante
+    (`definir_meta_de_venda`, gestão). O valor não vai para `eventos`.
+  * **O DESEMPENHO** (`desempenho_do_comercial`): por pessoa e dia, o vendido (linhas de
+    `vendas_do_caso` lançadas no dia — **a venda conta para quem a LANÇOU**, que no CRM é quem
+    apertou "Fechou"), os casos com venda e os contatos registrados. Soma do banco.
 - **A TELA COMERCIAL** (01/10/2026, migrations `20261001001602` e `20261001001607`) é a sétima,
   do padrão dos papéis `comercial` e `gestao`. **Desde 01/10/2026 (migration
   `20261001143922`) ela abre o RELATÓRIO EXTERNO INTEIRO** — `exigir_operacao` aceita a tela
