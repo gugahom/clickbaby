@@ -7,6 +7,7 @@ import { hojeNoFuso } from '@/lib/formato'
 import {
   ROTULO_MOTIVO_PERDA,
   ROTULO_ORIGEM,
+  contatoSoNaPlanilha,
   dataHoraCurta,
   diaCurto,
   diaDoInstante,
@@ -17,6 +18,7 @@ import {
   type Lead,
 } from '../lib/leads'
 import { AtividadeDoLead } from './AtividadeDoLead'
+import { DaPlanilha } from './DaPlanilha'
 import { DialogoPassar, DialogoPerdido, DialogoReabrir, DialogoRetorno } from './DialogosDoLead'
 import { DialogoFechou } from './DialogoFechou'
 import { Link } from 'react-router'
@@ -200,9 +202,9 @@ export function PainelDoLead({
                 {ROTULO_ORIGEM[lead.origem]}
                 {lead.origemDetalhe ? ` · ${lead.origemDetalhe}` : ''}
               </Campo>
-              <Campo rotulo="Entrou em">{dataHoraCurta(lead.criadoEm)}</Campo>
+              <Campo rotulo={lead.loteId ? 'Importado em' : 'Entrou em'}>{dataHoraCurta(lead.criadoEm)}</Campo>
               <Campo rotulo="Contatos">
-                {lead.totalContatos}
+                {contatoSoNaPlanilha(lead) ? 'só na planilha' : lead.totalContatos}
                 {lead.contatosNaRepescagem > 0 ? ` · ${lead.contatosNaRepescagem} na repescagem` : ''}
               </Campo>
               <Campo rotulo="New Born">{lead.interesseNewBorn ? 'Tem interesse' : null}</Campo>
@@ -211,6 +213,8 @@ export function PainelDoLead({
               <p className="mt-4 rounded-lg bg-muted px-3 py-2 text-sm whitespace-pre-line">{lead.observacao}</p>
             )}
           </Secao>
+
+          <DaPlanilha lead={lead} />
 
           <Secao titulo="Atividade">
             <AtividadeDoLead leadId={lead.id} />
@@ -259,7 +263,11 @@ function ProximoPasso({ lead, hoje, onAgendar }: { lead: Lead; hoje: string; onA
       <div className="flex flex-wrap items-center gap-3 rounded-cartao border border-atencao/40 bg-atencao/10 px-4 py-3">
         <p className="min-w-0 flex-1 text-sm">
           <span className="font-bold text-atencao-tinta">Sem próximo passo.</span>{' '}
-          {lead.totalContatos === 0 ? 'Ninguém falou com a família ainda.' : 'Nenhum retorno está marcado.'}
+          {lead.situacao === 'novo'
+            ? 'Ninguém falou com a família ainda.'
+            : contatoSoNaPlanilha(lead)
+              ? 'A família já ouviu da empresa pela planilha, e nenhum retorno está marcado.'
+              : 'Nenhum retorno está marcado.'}
         </p>
         <button
           type="button"
@@ -289,7 +297,9 @@ function ProximoPasso({ lead, hoje, onAgendar }: { lead: Lead; hoje: string; onA
 }
 
 function Encerramento({ lead }: { lead: Lead }) {
+  // Encerrado pela planilha não tem data: ela não diz quando fechou (01/12/2026).
   const quando = lead.encerradoEm ? dataHoraCurta(lead.encerradoEm) : null
+  const pelaPlanilha = lead.encerradoNaPlanilha ? ' pela planilha' : ''
   return (
     <div
       className={clsx(
@@ -299,13 +309,17 @@ function Encerramento({ lead }: { lead: Lead }) {
     >
       {lead.situacao === 'ganho' ? (
         <>
-          <p className="font-semibold">Venda fechada{quando ? ` em ${quando}` : ''}.</p>
+          <p className="font-semibold">
+            Venda fechada{pelaPlanilha}
+            {quando ? ` em ${quando}` : ''}.
+          </p>
           {lead.casoId && <CasoDoLead casoId={lead.casoId} />}
         </>
       ) : (
         <>
           <p className="font-semibold">
             Perdido{lead.motivoPerda ? ` — ${ROTULO_MOTIVO_PERDA[lead.motivoPerda]}` : ''}
+            {pelaPlanilha}
             {quando ? `, em ${quando}` : ''}.
           </p>
           {lead.motivoPerdaTexto && <p className="mt-1 text-muted-foreground">{lead.motivoPerdaTexto}</p>}

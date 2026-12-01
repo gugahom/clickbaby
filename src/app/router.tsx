@@ -16,6 +16,7 @@ import { LeadsDoCrm } from '@/features/comercial/paginas/LeadsDoCrm'
 import { FunilDoCrm } from '@/features/comercial/paginas/FunilDoCrm'
 import { AgendaDoCrm } from '@/features/comercial/paginas/AgendaDoCrm'
 import { ConfiguracoesDoCrm } from '@/features/comercial/paginas/ConfiguracoesDoCrm'
+import { ImportarDoCrm } from '@/features/comercial/paginas/ImportarDoCrm'
 import { EmBreveDoCrm } from '@/features/comercial/paginas/EmBreveDoCrm'
 
 /**
@@ -100,6 +101,7 @@ export const router = createBrowserRouter(
                 { path: 'funil', element: <FunilDoCrm /> },
                 { path: 'agenda', element: <AgendaDoCrm /> },
                 { path: 'configuracoes', element: <ConfiguracoesDoCrm /> },
+                { path: 'importar', element: <ImportarDoCrm /> },
                 // As páginas que ainda não chegaram — ver `navegacao.ts`.
                 { path: ':pagina', element: <EmBreveDoCrm /> },
               ],

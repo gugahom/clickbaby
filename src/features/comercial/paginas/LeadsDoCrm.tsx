@@ -11,6 +11,7 @@ import {
   ORDEM_PRIORIDADE,
   ROTULO_ORIGEM,
   ROTULO_PRIORIDADE,
+  contatoSoNaPlanilha,
   estaAberto,
   haQuantoTempo,
   linkDoWhatsapp,
@@ -487,7 +488,11 @@ function LinhaDaTabela({
         )}
       </td>
       <td className="hidden px-3 py-2.5 whitespace-nowrap text-muted-foreground lg:table-cell">
-        {lead.ultimoContatoEm ? haQuantoTempo(lead.ultimoContatoEm, hoje) : 'nunca'}
+        {lead.ultimoContatoEm
+          ? haQuantoTempo(lead.ultimoContatoEm, hoje)
+          : contatoSoNaPlanilha(lead)
+            ? 'na planilha'
+            : 'nunca'}
       </td>
       <td className="hidden px-3 py-2.5 text-muted-foreground xl:table-cell">{ROTULO_ORIGEM[lead.origem]}</td>
       {comVendedor && (

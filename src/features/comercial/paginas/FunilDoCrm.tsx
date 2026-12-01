@@ -7,6 +7,7 @@ import { PilulaPrazo, PilulaRetorno } from '../components/Pilulas'
 import { useCrm } from '../crm/contexto'
 import {
   ROTULO_ORIGEM,
+  contatoSoNaPlanilha,
   diaDoInstante,
   estaAberto,
   haQuantoTempo,
@@ -244,7 +245,11 @@ function CartaoDoFunil({
 
         <span className="mt-2.5 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
           <span>
-            {lead.ultimoContatoEm ? `último contato ${haQuantoTempo(lead.ultimoContatoEm, hoje)}` : 'nenhum contato'}
+            {lead.ultimoContatoEm
+              ? `último contato ${haQuantoTempo(lead.ultimoContatoEm, hoje)}`
+              : contatoSoNaPlanilha(lead)
+                ? 'contato pela planilha'
+                : 'nenhum contato'}
           </span>
           {comVendedor && (
             <span

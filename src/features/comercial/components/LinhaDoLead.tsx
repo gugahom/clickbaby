@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { IconeConversa } from '@/components/ui/icones'
 import {
   ROTULO_ORIGEM,
+  contatoSoNaPlanilha,
   estaAberto,
   haQuantoTempo,
   linkDoWhatsapp,
@@ -40,11 +41,13 @@ export function LinhaDoLead({
   const prazo = aberto ? textoDoPrazo(lead) : null
 
   const contatos =
-    lead.totalContatos === 0
-      ? 'nenhum contato'
-      : `${lead.totalContatos} ${lead.totalContatos === 1 ? 'contato' : 'contatos'}${
+    lead.totalContatos > 0
+      ? `${lead.totalContatos} ${lead.totalContatos === 1 ? 'contato' : 'contatos'}${
           lead.ultimoContatoEm ? `, o último ${haQuantoTempo(lead.ultimoContatoEm, hoje)}` : ''
         }`
+      : contatoSoNaPlanilha(lead)
+        ? 'contato pela planilha'
+        : 'nenhum contato'
 
   return (
     <li

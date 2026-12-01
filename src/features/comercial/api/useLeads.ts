@@ -81,6 +81,9 @@ export function useLeads() {
                 contatosNaRepescagem: l.contatos_na_repescagem ?? 0,
                 ultimoContatoEm: l.ultimo_contato_em,
                 primeiroContatoEm: l.primeiro_contato_em,
+                loteId: l.lote_id,
+                loteEmTeste: l.lote_em_teste ?? false,
+                encerradoNaPlanilha: l.encerrado_na_planilha ?? false,
               },
             ]
           : [],
@@ -341,6 +344,18 @@ export function useMarcarPerdido() {
 export function useMarcarGanho() {
   return useAcaoDoComercial(async (a: { leadId: string; casoId: string }) => {
     const { error } = await supabase.rpc('marcar_lead_ganho', { p_lead_id: a.leadId, p_caso_id: a.casoId })
+    falhou(error)
+  })
+}
+
+/**
+ * FECHAR SEM CASO (01/12/2026): o caminho do lead que veio da planilha com a
+ * importação ainda em TESTE. O banco recusa ligá-lo a um caso e recusa criar o
+ * caso; aqui ele só vira "fechou" no CRM, e nada entra na agenda.
+ */
+export function useMarcarGanhoSemCaso() {
+  return useAcaoDoComercial(async (a: { leadId: string }) => {
+    const { error } = await supabase.rpc('marcar_lead_ganho', { p_lead_id: a.leadId })
     falhou(error)
   })
 }

@@ -2450,6 +2450,18 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
     linha — erro de banco vai para o log, e nome e telefone não.
   * A view ganhou `lote_em_teste` e `encerrado_na_planilha` (DROP + CREATE: o `l.*` só pega coluna
     nova recriando).
+  * **NA TELA** (`paginas/ImportarDoCrm.tsx`, em Ajustes → "Importar planilha"): a gestão solta as
+    abas em CSV, diz quem é quem na coluna Responsável (o nome que aparece quase só na repescagem é
+    sugerido como repescagem, e ali o lead volta para o vendedor da ORIGEM, tirado da própria
+    planilha — nome de gente não mora no código) e confere os números e os avisos antes de importar.
+    O leitor (`importacao/planilha.ts`) é função pura, com `normalizarTelefone` espelho EXATO do
+    banco; conferido contra as cinco abas reais: 591 linhas → 556 leads. Desfazer e liberar moram
+    na mesma página. A ficha mostra o bloco **"Na planilha"** (`DaPlanilha`), o "Fechou" do lead em
+    teste só marca a venda (`DialogoFechouEmTeste`, sem procurar caso parecido: ligar escreveria
+    venda e contrato num caso de verdade), e a régua do prazo não marca "Entrou" (a data é a da
+    importação). **"Novo" na fila do Hoje é a SITUAÇÃO, não a contagem de contatos**
+    (`grupoDoHoje`): o lead importado já em contato tem zero contato registrado aqui e não é novo
+    — `contatoSoNaPlanilha` é a regra das frases "contato pela planilha".
 - **A TELA COMERCIAL** (01/10/2026, migrations `20261001001602` e `20261001001607`) é a sétima,
   do padrão dos papéis `comercial` e `gestao`. **Desde 01/10/2026 (migration
   `20261001143922`) ela abre o RELATÓRIO EXTERNO INTEIRO** — `exigir_operacao` aceita a tela

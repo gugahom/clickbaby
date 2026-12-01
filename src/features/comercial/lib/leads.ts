@@ -52,6 +52,12 @@ export interface Lead {
   contatosNaRepescagem: number
   ultimoContatoEm: string | null
   primeiroContatoEm: string | null
+  /** A importação da planilha de que o lead veio (01/12/2026); nulo no lead criado no CRM. */
+  loteId: string | null
+  /** O lote ainda está em teste: o lead não vira caso nem se liga a um. */
+  loteEmTeste: boolean
+  /** Encerrado pela planilha — fechou ou perdeu, sem data (a planilha não diz quando). */
+  encerradoNaPlanilha: boolean
 }
 
 export const ROTULO_ORIGEM: Record<OrigemLead, string> = {
@@ -117,6 +123,16 @@ export const ORDEM_PRIORIDADE: Prioridade[] = ['urgente', 'atencao', 'acompanhar
 
 export function estaAberto(lead: Lead): boolean {
   return lead.situacao !== 'ganho' && lead.situacao !== 'perdido'
+}
+
+/**
+ * O CONTATO FOI NA PLANILHA (01/12/2026): o lead veio da importação já tocado,
+ * e nenhum contato foi registrado no CRM. A contagem diz zero porque a planilha
+ * não tem a hora de cada contato — e contato é carimbado pelo servidor —, mas
+ * "nenhum contato" seria mentira: a família já ouviu da empresa.
+ */
+export function contatoSoNaPlanilha(lead: Lead): boolean {
+  return lead.totalContatos === 0 && lead.loteId !== null && lead.situacao !== 'novo'
 }
 
 // ---------------------------------------------------------------------------
@@ -226,7 +242,11 @@ export function grupoDoHoje(lead: Lead, hoje: string): GrupoDoHoje | null {
     return null
   }
   if (lead.fase === 'repescagem' && lead.contatosNaRepescagem === 0) return 'repescagem'
-  if (lead.totalContatos === 0) return 'novo'
+  // "Novo" é a SITUAÇÃO, e não a contagem de contatos (01/12/2026): o lead que
+  // veio da planilha já em contato não tem contato registrado AQUI — a planilha
+  // não diz quando foi —, e chamá-lo de novo mandaria falar de novo com quem já
+  // ouviu da empresa. No lead criado no CRM as duas coisas coincidem.
+  if (lead.situacao === 'novo') return 'novo'
   return 'sem_passo'
 }
 

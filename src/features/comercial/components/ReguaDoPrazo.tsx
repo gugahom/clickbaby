@@ -21,8 +21,10 @@ export function ReguaDoPrazo({ lead, hoje }: { lead: Lead; hoje: string }) {
     )
   }
 
-  const entrada = diaDoInstante(lead.criadoEm)
-  const inicio = [entrada, hoje, somarDias(lead.prazoVenda, -10)].sort()[0] ?? entrada
+  // O lead que veio da planilha não tem dia de entrada: a data que ele tem é a
+  // da importação, e marcá-la como "Entrou" diria que a família chegou hoje.
+  const entrada = lead.loteId ? null : diaDoInstante(lead.criadoEm)
+  const inicio = [entrada ?? hoje, hoje, somarDias(lead.prazoVenda, -10)].sort()[0] ?? hoje
   const fim = [lead.dpp, hoje].sort().at(-1) ?? lead.dpp
   const total = Math.max(1, diasEntre(inicio, fim) + 2)
   const pos = (dia: string) => `${((diasEntre(inicio, dia) + 1) / total) * 100}%`
@@ -35,7 +37,7 @@ export function ReguaDoPrazo({ lead, hoje }: { lead: Lead; hoje: string }) {
       <p className="mb-3 text-sm font-semibold">{resumo ? resumo[0]?.toUpperCase() + resumo.slice(1) : ''}</p>
       <div
         role="img"
-        aria-label={`Entrou em ${diaCurto(entrada)}, prazo da venda em ${diaCurto(lead.prazoVenda)}, DPP em ${diaCurto(lead.dpp)}; hoje é ${diaCurto(hoje)}.`}
+        aria-label={`${entrada ? `Entrou em ${diaCurto(entrada)}, prazo` : 'Prazo'} da venda em ${diaCurto(lead.prazoVenda)}, DPP em ${diaCurto(lead.dpp)}; hoje é ${diaCurto(hoje)}.`}
         className="relative h-14"
       >
         {/* A trilha: venda até o prazo, repescagem até a DPP. */}
@@ -50,7 +52,7 @@ export function ReguaDoPrazo({ lead, hoje }: { lead: Lead; hoje: string }) {
         />
         <Marco dia={lead.prazoVenda} pos={pos(lead.prazoVenda)} rotulo="Prazo" forte />
         <Marco dia={lead.dpp} pos={pos(lead.dpp)} rotulo="DPP" />
-        {Math.abs(diasEntre(entrada, lead.prazoVenda)) >= 4 && (
+        {entrada && Math.abs(diasEntre(entrada, lead.prazoVenda)) >= 4 && (
           <Marco dia={entrada} pos={pos(entrada)} rotulo="Entrou" />
         )}
         {/* O HOJE: um alfinete acima da trilha, na cor da prioridade. */}

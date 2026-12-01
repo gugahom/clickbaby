@@ -8,7 +8,7 @@ import { useCadastros } from '@/features/quadro/api/useCadastros'
 import { invalidarVendas, salvarVendaDoCaso, usePrecoDoPacote, useVendaDoCaso } from '@/features/vendas/api/useVendaDoCaso'
 import { EditorDaVenda } from '@/features/vendas/components/EditorDaVenda'
 import { VENDA_INTOCADA, mudancaDaVenda, tabelaAplicavel, type EstadoDaVenda } from '@/features/vendas/lib/vendas'
-import { useCasosParecidos, useMarcarGanho, type CasoParecido } from '../api/useLeads'
+import { useCasosParecidos, useMarcarGanho, useMarcarGanhoSemCaso, type CasoParecido } from '../api/useLeads'
 import { diaCurto, nomeDoLead, type Lead } from '../lib/leads'
 
 /**
@@ -24,6 +24,53 @@ import { diaCurto, nomeDoLead, type Lead } from '../lib/leads'
  * ainda não os tem, menos no BIRTH, que é feito sem contrato.
  */
 export function DialogoFechou({ lead, onFechar }: { lead: Lead; onFechar: () => void }) {
+  // O lead da planilha com a importação em teste não chega perto da agenda: nem
+  // procura caso parecido (ligar a um escreveria venda e contrato num caso de
+  // verdade), nem abre o formulário que cria o caso.
+  if (lead.loteEmTeste) return <DialogoFechouEmTeste lead={lead} onFechar={onFechar} />
+  return <DialogoFechouComCaso lead={lead} onFechar={onFechar} />
+}
+
+/**
+ * FECHOU, COM A IMPORTAÇÃO EM TESTE (01/12/2026). A preocupação do usuário era
+ * exatamente esta — lead que ainda não é certo enchendo a agenda —, então o
+ * gesto aqui só marca a venda no CRM. O banco garante o mesmo (`fechar_lead` e
+ * `marcar_lead_ganho` com caso recusam o lead de lote em teste).
+ */
+function DialogoFechouEmTeste({ lead, onFechar }: { lead: Lead; onFechar: () => void }) {
+  const marcar = useMarcarGanhoSemCaso()
+  const [erro, setErro] = useState<string | null>(null)
+  return (
+    <Dialogo
+      titulo="Marcar a venda"
+      rotuloConfirmar={marcar.isPending ? 'Marcando…' : 'Marcar como fechado'}
+      ocupado={marcar.isPending}
+      erro={erro}
+      onCancelar={onFechar}
+      onConfirmar={() => {
+        setErro(null)
+        marcar.mutate(
+          { leadId: lead.id },
+          { onSuccess: onFechar, onError: (e) => setErro(e instanceof Error ? e.message : String(e)) },
+        )
+      }}
+    >
+      <div className="space-y-3 text-sm">
+        <p>
+          <span className="font-semibold">{nomeDoLead(lead)}</span> veio da planilha, e a importação ainda está{' '}
+          <span className="font-semibold">em teste</span>.
+        </p>
+        <p className="rounded-lg bg-muted px-3 py-2 text-muted-foreground">
+          Fechar aqui <span className="font-semibold text-foreground">não cria caso na agenda</span> nem mexe em
+          nenhum atendimento — só marca o lead como fechado no CRM. Quando o comercial passar a usar o CRM de
+          verdade, a gestão libera a importação e o Fechou volta a criar o caso.
+        </p>
+      </div>
+    </Dialogo>
+  )
+}
+
+function DialogoFechouComCaso({ lead, onFechar }: { lead: Lead; onFechar: () => void }) {
   const parecidos = useCasosParecidos(lead.id)
   const [passo, setPasso] = useState<'escolher' | 'novo' | CasoParecido>('escolher')
 

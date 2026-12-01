@@ -6,6 +6,7 @@ import {
   IconeCifrao,
   IconeConversa,
   IconeFunil,
+  IconeImportar,
   IconeLeads,
   IconePresente,
   IconeRaio,
@@ -152,7 +153,11 @@ export const GRUPOS_DO_CRM: GrupoDoCrm[] = [
   },
   {
     rotulo: 'Ajustes',
-    paginas: [{ id: 'configuracoes', rotulo: 'Distribuição', Icone: IconeAjustes }],
+    paginas: [
+      { id: 'configuracoes', rotulo: 'Distribuição', Icone: IconeAjustes },
+      // A planilha PAINEL DE VENDAS para dentro do CRM (01/12/2026, fase A3).
+      { id: 'importar', rotulo: 'Importar planilha', Icone: IconeImportar },
+    ],
   },
 ]
 

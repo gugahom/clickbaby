@@ -243,7 +243,17 @@ Falta:
 - **A2 — o CRM** (`src/features/comercial`, branch `feat/comercial-tela`): ver a seção 4. A
   primeira versão (uma página com abas, dentro do Quadro) foi recusada pelo gestor no mesmo dia
   ("ficou tudo muito amontoado"; "é uma NOVA PÁGINA"; "um CRM premium") e virou o CRM.
-- **A3 — importação**: falta. Os CSVs ficam fora do repositório (têm nome e telefone).
+- **A3 — importação** (01/12/2026; banco na migration `20261201055739`, tela em
+  `paginas/ImportarDoCrm.tsx` e `importacao/planilha.ts`): a gestão solta as abas em CSV na página
+  "Importar planilha" do CRM, diz quem é quem na coluna Responsável e confere antes de importar. A
+  preocupação do usuário mandou no desenho — **lead não é caso, e a importação não pode encher a
+  agenda**: os leads entram SÓ no CRM, num lote **EM TESTE** (o Fechou só marca a venda, sem caso,
+  até a gestão liberar), e o lote se **desfaz** (saem os leads que ninguém mexeu). A venda e a perda
+  da planilha entram encerradas **sem data**; os contatos da planilha ficam no retrato da linha
+  ("Na planilha", na ficha), e não viram contatos do CRM — a planilha não tem a hora de cada um. Um
+  telefone, um lead: as 591 linhas de NOV/26 a MAR/27 viraram 556 leads (33 telefones repetidos,
+  6 com nomes diferentes). O script local que este plano previa virou a tela: assim quem importa é
+  a gestão, com a conta dela, e nada passa por `service_role`. Os CSVs continuam fora do repositório.
 
 ---
 
@@ -271,7 +281,7 @@ Decidido com o usuário nesse dia, em cima do que o gestor já tinha dito em 18/
 | **B2** ✅ | tela: "Fechou" na ficha e no Funil abrindo o formulário preenchido; os casos parecidos com "ligar a este"; o lead ganho mostra o caso dele (abrir no Calendário/Quadro) | `feat/comercial-tela` → homologação |
 | **B3** ✅ | **Agenda** dentro do CRM (`/comercial/agenda`): o Calendário com os mesmos componentes, mais os RETORNOS dos leads como um tipo de item | `feat/comercial-tela` |
 | **B4** | **Pós-venda** dentro do CRM (`/comercial/pos-venda`): o modo comercial do relatório externo (ofertas de Birth, Reels, New Born e Foto/Livro, e o retorno agendado) | `feat/comercial-tela` |
-| **A3** | importação das planilhas: DPP pela frente vira lead vivo, meses passados viram histórico | script local, roda contra o remoto com aprovação |
+| **A3** ✅ | importação das planilhas: um lote em teste, que se desfaz; a venda e a perda da planilha encerradas sem data | página "Importar planilha" do CRM (gestão) |
 
 ### Para levar ao gestor antes de ligar o B na operação
 

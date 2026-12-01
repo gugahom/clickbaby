@@ -929,3 +929,14 @@ export function IconeSetaDireita({ className }: PropsIcone) {
     </Traco>
   )
 }
+
+/** Trazer de fora: a planilha entrando na bandeja (01/12/2026, a importação do CRM). */
+export function IconeImportar({ className }: PropsIcone) {
+  return (
+    <Traco className={className}>
+      <path d="M12 3v12" />
+      <path d="m7 10 5 5 5-5" />
+      <path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
+    </Traco>
+  )
+}
