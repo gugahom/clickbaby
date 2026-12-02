@@ -203,7 +203,8 @@ select is(
   'I5: um evento do lote'
 );
 select ok(
-  (select not (payload::text ~ '(Mae|99777|9777)') from public.eventos where tipo = 'leads_importados'),
+  (select not (payload::text ~ '(Mae|99777|9777)') from public.eventos
+   where tipo = 'leads_importados' and payload ->> 'lote_id' = (select r ->> 'lote_id' from resultado_im)),
   'I5: o evento não leva nome nem telefone'
 );
 select is(
@@ -249,7 +250,11 @@ select throws_ok(
 );
 select pg_temp.sair();
 
-select is((select count(*)::int from public.lotes_de_leads), 1, 'I7: nenhum lote vazio fica para trás');
+select is(
+  (select count(*)::int from public.lotes_de_leads where criado_por = pg_temp.pessoa('Gestao IM')),
+  1,
+  'I7: nenhum lote vazio fica para trás'
+);
 
 -- I8
 select is(

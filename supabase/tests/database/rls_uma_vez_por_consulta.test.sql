@@ -40,9 +40,9 @@ select is(
   -- 28ª são as de leads, contatos_do_lead e vendedores_da_maternidade
   -- (18/11/2026); a de eventos foi refeita na mesma migration e continua contada.
   -- A 29ª e a 30ª são as de lotes_de_leads e leads_da_planilha (01/12/2026, a
-  -- importação da planilha do comercial).
-  30,
-  'U2: as 30 policies que usam os helpers continuam lá');
+  -- importação da planilha do comercial). A 31ª é a de metas_de_venda (01/12/2026).
+  31,
+  'U2: as 31 policies que usam os helpers continuam lá');
 
 -- 3. O PLANO mostra a diferença: a consulta do Quadro, como o app a faz, não
 --    tem mais a função como filtro linha a linha — ela aparece como InitPlan.
