@@ -601,7 +601,13 @@ export function QuadroPage() {
                     // `casoEmFoco` entra na chave pelo mesmo motivo que a
                     // busca: o bloco guarda "aberto" em estado próprio, e o
                     // dia que recebe o foco precisa nascer aberto de novo.
-                    key={`${bloco.dia ?? 'sem-data'}-${buscando}-${emDuasColunas}-${casoEmFoco ?? ''}`}
+                    // E `abrePorPadrao` entra pela VIRADA DO DIA (09/12/2026,
+                    // pedido do gestor): o "amanhã" nasce fechado e, à meia-noite,
+                    // vira "hoje" sem sair da tela — o bloco era o mesmo e ficava
+                    // fechado, e na TV da sala alguém tinha de abrir o dia à mão.
+                    // Com a regra na chave, o dia que passa a abrir por padrão
+                    // remonta aberto; os outros guardam o que a pessoa escolheu.
+                    key={`${bloco.dia ?? 'sem-data'}-${abrePorPadrao(bloco)}-${buscando}-${emDuasColunas}-${casoEmFoco ?? ''}`}
                     bloco={bloco}
                     hoje={hoje}
                     etapasPorCaso={etapasPorCaso}
