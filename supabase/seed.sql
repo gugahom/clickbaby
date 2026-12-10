@@ -160,6 +160,10 @@ insert into public.maternidades (nome, sigla) values
   ('Luiza de Marilac', 'MARILAC')
 on conflict (sigla) do nothing;
 
+-- A HNSG pede o link da autorização da maternidade (10/12/2026, migration
+-- 20261210142857, que liga a mesma marca no remoto).
+update public.maternidades set pede_autorizacao = true where sigla = 'HNSG';
+
 
 -- =============================================================================
 -- A tabela de preços (27/10/2026) — a mesma da migration 20261027120001, que é

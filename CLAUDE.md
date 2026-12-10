@@ -436,6 +436,7 @@ remover_entregavel(p_entregavel_id, p_motivo)           -- link errado; confirma
 registrar_venda_do_caso(p_caso_id, p_item, p_valor, p_descricao, p_forma, p_parcelas, p_valor_parcela) -- valor no Pix + "até Nx de tanto" no cartão (27/10/2026); p_forma é das linhas de 26/10
 remover_venda_do_caso(p_venda_id)                -- não existe editar
 definir_contrato_do_caso(p_caso_id, p_url)       -- em branco tira; o link não vai para eventos
+definir_autorizacao_da_maternidade(p_caso_id, p_url) -- o link da HNSG (maternidades.pede_autorizacao); idem (10/12/2026)
 
 -- os leads do comercial (18/11/2026; ver seção 13 e docs/painel-comercial.md) — tela Comercial
 criar_lead(p_mae_nome, p_telefone, p_dpp, p_maternidade_id, p_origem, ...) -- telefone com lead aberto devolve o existente
@@ -1128,6 +1129,10 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
   abertos eram 13 e 15. A regra agora é significado — **atrasado abre, hoje abre**; amanhã e
   o bloco SEM DATA nascem fechados, porque prévia e ausência de dado não são turno. Isso
   revisa o desenho do modo TV de 01/09 ("anteontem fechado"), e a revisão é do mesmo gestor.
+  **AMANHÃ TAMBÉM ABRE** (10/12/2026, pedido do gestor): fechado, ele virava hoje à meia-noite
+  sem sair da tela e continuava fechado na TV da sala. A primeira correção (09/12, a regra na
+  chave do bloco) não chegou à TV — a aba fica aberta dias e só recebe código novo quando
+  recarrega. Aberto desde o começo, a virada não depende de nada. Só o SEM DATA nasce fechado.
   O cabeçalho do dia atrasado também pesa mais na cor — tingimento, nunca vermelho sólido,
   que é a linguagem do chamado dentro do card.
   **O CAMINHO PELO QUAL ELE VIU ISSO foi a UTI:** um caso volta da UTI para um dia de dois
