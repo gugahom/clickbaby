@@ -6,6 +6,7 @@ import { Dropdown } from '@/components/ui/Dropdown'
 import { EditorDeTexto } from '@/components/ui/EditorDeTexto'
 import { pacotesDaLista, useCadastros } from '@/features/quadro/api/useCadastros'
 import {
+  useAutorizacaoDaMaternidade,
   useCasoEditavel,
   useCriarCaso,
   useEditarCasoDoCalendario,
@@ -203,6 +204,14 @@ function FormularioDoCaso({
   const termo =
     termoEscolhido !== undefined ? termoEscolhido : (caso?.termo ?? termoSugerido(pacote?.slug ?? null))
   const maternidade = cadastros.data?.maternidades.find((m) => m.id === maternidadeId)
+  // A AUTORIZAÇÃO DA MATERNIDADE (10/12/2026, pedido do gestor): o campo só
+  // aparece na maternidade que a pede (a marca do cadastro, hoje a HNSG).
+  // Enquanto ninguém digitou, vale o link que o caso já tem.
+  const pedeAutorizacao = maternidade?.pede_autorizacao === true
+  const autorizacaoAtual = useAutorizacaoDaMaternidade(caso?.id ?? null, caso !== undefined)
+  const [autorizacaoDigitada, setAutorizacao] = useState<string | undefined>(undefined)
+  const autorizacao = (autorizacaoDigitada ?? autorizacaoAtual.data ?? '').trim()
+  const autorizacaoInvalida = pedeAutorizacao && autorizacao !== '' && !/^https?:\/\/\S+$/i.test(autorizacao)
   // EVENTO e NEWBORN (30/09/2026) não são parto: o evento guarda "EVENTO" como
   // mãe e o NOME do evento no lugar do bebê, e nenhum dos dois leva adicional.
   const ehEvento = pacote?.nome === 'EVENTO'
@@ -221,6 +230,7 @@ function FormularioDoCaso({
     !pacote && 'o pacote',
     !maternidade && 'a maternidade',
     dia === '' && 'o dia',
+    autorizacaoInvalida && 'um link válido na autorização da maternidade (começando com https://)',
     venda?.falta,
     // No FECHAMENTO a venda e o contrato são obrigatórios (o banco também recusa).
     lead && venda?.mudanca && !venda.mudanca.novas.some((n) => n.item === 'pacote') && 'o valor do pacote na venda',
@@ -263,6 +273,8 @@ function FormularioDoCaso({
       fotolivro: ehParto ? fotolivro || livroNoPacote : (caso?.temFotolivro ?? false),
       termo,
       venda: venda?.mudanca ?? undefined,
+      // Só vai quando alguém mexeu no campo, e só na maternidade que o mostra.
+      autorizacao: pedeAutorizacao && autorizacaoDigitada !== undefined ? autorizacao || null : undefined,
     }
     const feito = caso
       ? editar.mutateAsync({ ...dados, casoId: caso.id, termoAntes: caso.termo })
@@ -343,6 +355,22 @@ function FormularioDoCaso({
               }))}
             />
           </div>
+          {pedeAutorizacao && (
+            <CampoTexto
+              rotulo="Autorização maternidade"
+              type="url"
+              valor={autorizacaoDigitada ?? autorizacaoAtual.data ?? ''}
+              aoMudar={setAutorizacao}
+              opcional
+              ajuda={
+                autorizacaoInvalida
+                  ? 'O link precisa começar com https:// e não ter espaço.'
+                  : caso !== undefined && autorizacaoAtual.isPending
+                    ? 'Carregando o link do caso…'
+                    : `Link do documento de autorização da ${maternidade?.sigla ?? 'maternidade'}.`
+              }
+            />
+          )}
           {trocouPacote && (
             <p className="rounded-xl bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
               Trocar o pacote acrescenta as etapas que faltam no caso. As que ele já tem ficam — se alguma não vai

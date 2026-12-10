@@ -22,6 +22,7 @@ GRANT ALL ON FUNCTION public.confirmar_entrega_do_click_home(p_caso_etapa_id uui
 GRANT ALL ON FUNCTION public.confirmar_entrega_do_video(p_caso_etapa_id uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.criar_caso(p_mae_nome text, p_bebe_nome text, p_pacote_id uuid, p_maternidade_id uuid, p_previsao_em timestamp with time zone, p_click_home boolean, p_sem_hora boolean, p_cesarea_em timestamp with time zone, p_observacao text, p_fotolivro boolean, p_dpp date) TO authenticated;
 GRANT ALL ON FUNCTION public.criar_lead(p_mae_nome text, p_telefone text, p_dpp date, p_maternidade_id uuid, p_origem public.origem_lead, p_bebe_nome text, p_origem_detalhe text, p_vendedor_id uuid, p_interesse_new_born boolean, p_observacao text) TO authenticated;
+GRANT ALL ON FUNCTION public.definir_autorizacao_da_maternidade(p_caso_id uuid, p_url text) TO authenticated;
 GRANT ALL ON FUNCTION public.definir_contrato_do_caso(p_caso_id uuid, p_url text) TO authenticated;
 GRANT ALL ON FUNCTION public.definir_foto_da_pessoa(p_pessoa_id uuid, p_foto_path text) TO authenticated;
 GRANT ALL ON FUNCTION public.definir_mensagem_do_click_home(p_caso_etapa_id uuid, p_mensagem text) TO authenticated;
@@ -111,6 +112,7 @@ GRANT ALL ON FUNCTION public.telas_padrao_do_papel(p_papel public.papel_sistema)
 GRANT ALL ON FUNCTION public.tem_tela(p_tela public.tela) TO authenticated;
 GRANT ALL ON FUNCTION public.transferir_etapa(p_caso_etapa_id uuid, p_para_pessoa_id uuid, p_motivo text) TO authenticated;
 GRANT SELECT ON TABLE public.anexos_da_etapa TO authenticated;
+GRANT SELECT ON TABLE public.autorizacoes_da_maternidade TO authenticated;
 GRANT SELECT ON TABLE public.caso_etapas TO authenticated;
 GRANT SELECT ON TABLE public.casos TO authenticated;
 GRANT SELECT ON TABLE public.contatos_do_lead TO authenticated;
@@ -168,6 +170,7 @@ REVOKE ALL ON FUNCTION public.confirmar_entrega_do_click_home(p_caso_etapa_id uu
 REVOKE ALL ON FUNCTION public.confirmar_entrega_do_video(p_caso_etapa_id uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.criar_caso(p_mae_nome text, p_bebe_nome text, p_pacote_id uuid, p_maternidade_id uuid, p_previsao_em timestamp with time zone, p_click_home boolean, p_sem_hora boolean, p_cesarea_em timestamp with time zone, p_observacao text, p_fotolivro boolean, p_dpp date) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.criar_lead(p_mae_nome text, p_telefone text, p_dpp date, p_maternidade_id uuid, p_origem public.origem_lead, p_bebe_nome text, p_origem_detalhe text, p_vendedor_id uuid, p_interesse_new_born boolean, p_observacao text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.definir_autorizacao_da_maternidade(p_caso_id uuid, p_url text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.definir_contrato_do_caso(p_caso_id uuid, p_url text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.definir_foto_da_pessoa(p_pessoa_id uuid, p_foto_path text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.definir_mensagem_do_click_home(p_caso_etapa_id uuid, p_mensagem text) FROM PUBLIC;

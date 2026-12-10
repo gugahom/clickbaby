@@ -92,6 +92,73 @@ export type Database = {
           },
         ]
       }
+      autorizacoes_da_maternidade: {
+        Row: {
+          caso_id: string
+          created_at: string
+          definido_por: string
+          updated_at: string
+          url: string
+        }
+        Insert: {
+          caso_id: string
+          created_at?: string
+          definido_por: string
+          updated_at?: string
+          url: string
+        }
+        Update: {
+          caso_id?: string
+          created_at?: string
+          definido_por?: string
+          updated_at?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "autorizacoes_da_maternidade_caso_id_fkey"
+            columns: ["caso_id"]
+            isOneToOne: true
+            referencedRelation: "casos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "autorizacoes_da_maternidade_caso_id_fkey"
+            columns: ["caso_id"]
+            isOneToOne: true
+            referencedRelation: "despesas_por_caso"
+            referencedColumns: ["caso_id"]
+          },
+          {
+            foreignKeyName: "autorizacoes_da_maternidade_caso_id_fkey"
+            columns: ["caso_id"]
+            isOneToOne: true
+            referencedRelation: "fila_edicao"
+            referencedColumns: ["caso_id"]
+          },
+          {
+            foreignKeyName: "autorizacoes_da_maternidade_caso_id_fkey"
+            columns: ["caso_id"]
+            isOneToOne: true
+            referencedRelation: "operacao_dos_casos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "autorizacoes_da_maternidade_caso_id_fkey"
+            columns: ["caso_id"]
+            isOneToOne: true
+            referencedRelation: "quadro_casos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "autorizacoes_da_maternidade_definido_por_fkey"
+            columns: ["definido_por"]
+            isOneToOne: false
+            referencedRelation: "pessoas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       caso_etapas: {
         Row: {
           atribuido_em: string | null
@@ -1263,6 +1330,7 @@ export type Database = {
           created_at: string
           id: string
           nome: string
+          pede_autorizacao: boolean
           sigla: string
           updated_at: string
         }
@@ -1272,6 +1340,7 @@ export type Database = {
           created_at?: string
           id?: string
           nome: string
+          pede_autorizacao?: boolean
           sigla: string
           updated_at?: string
         }
@@ -1281,6 +1350,7 @@ export type Database = {
           created_at?: string
           id?: string
           nome?: string
+          pede_autorizacao?: boolean
           sigla?: string
           updated_at?: string
         }
@@ -2358,6 +2428,10 @@ export type Database = {
           p_vendedor_id?: string
         }
         Returns: Json
+      }
+      definir_autorizacao_da_maternidade: {
+        Args: { p_caso_id: string; p_url: string }
+        Returns: undefined
       }
       definir_contrato_do_caso: {
         Args: { p_caso_id: string; p_url: string }

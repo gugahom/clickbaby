@@ -531,12 +531,22 @@ export function QuadroPage() {
    * sanfona. As duas respondem "este dia ficou para trás" e é de propósito que
    * usem o mesmo `diasAtras`.
    */
+  /*
+   * AMANHÃ TAMBÉM NASCE ABERTO (10/12/2026, pedido do gestor). A regra acima
+   * deixava o amanhã fechado "porque é prévia", e o preço apareceu na TV da
+   * sala: à meia-noite o amanhã vira hoje sem sair da tela e continuava
+   * fechado. A chave do bloco com `abrePorPadrao` (09/12) não bastou — a aba da
+   * TV fica aberta dias, e só recebe código novo quando recarrega. Com o amanhã
+   * aberto desde o começo, a virada não depende de nada: o dia que vira hoje já
+   * estava aberto. O gestor preferiu isso a abrir o dia à mão ("nem que fique
+   * sempre aberto"). O bloco SEM DATA continua fechado.
+   */
   const abrePorPadrao = (bloco: BlocoDia): boolean => {
     if (buscando) return true
     // Sem data não é passado — é ausência de dado (ver `semFuturo`). Abrir por
     // suspeita seria afirmar o que o dado não diz.
     if (bloco.dia === null) return false
-    return diasAtras(bloco.dia, hoje) >= 0
+    return diasAtras(bloco.dia, hoje) >= -1
   }
 
   const listaPorDia = (
@@ -601,7 +611,13 @@ export function QuadroPage() {
                     // `casoEmFoco` entra na chave pelo mesmo motivo que a
                     // busca: o bloco guarda "aberto" em estado próprio, e o
                     // dia que recebe o foco precisa nascer aberto de novo.
-                    key={`${bloco.dia ?? 'sem-data'}-${buscando}-${emDuasColunas}-${casoEmFoco ?? ''}`}
+                    // E `abrePorPadrao` entra pela VIRADA DO DIA (09/12/2026,
+                    // pedido do gestor): o "amanhã" nasce fechado e, à meia-noite,
+                    // vira "hoje" sem sair da tela — o bloco era o mesmo e ficava
+                    // fechado, e na TV da sala alguém tinha de abrir o dia à mão.
+                    // Com a regra na chave, o dia que passa a abrir por padrão
+                    // remonta aberto; os outros guardam o que a pessoa escolheu.
+                    key={`${bloco.dia ?? 'sem-data'}-${abrePorPadrao(bloco)}-${buscando}-${emDuasColunas}-${casoEmFoco ?? ''}`}
                     bloco={bloco}
                     hoje={hoje}
                     etapasPorCaso={etapasPorCaso}

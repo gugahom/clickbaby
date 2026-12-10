@@ -320,6 +320,45 @@ export interface NovoCaso {
    * quem não pode ver a venda. Grava DEPOIS do caso, como o termo.
    */
   venda?: MudancaDaVenda | undefined
+  /**
+   * O LINK DA AUTORIZAÇÃO DA MATERNIDADE (10/12/2026, pedido do gestor), só nas
+   * maternidades com `pede_autorizacao` (a HNSG). Ausente = não mexe; nulo =
+   * tira. Grava DEPOIS do caso, como o termo e o contrato. Credencial: nunca
+   * para log.
+   */
+  autorizacao?: string | null | undefined
+}
+
+/** Grava a autorização da maternidade quando o formulário a mudou. */
+async function salvarAutorizacao(casoId: string, autorizacao: string | null | undefined) {
+  if (autorizacao === undefined) return
+  const { error } = await supabase.rpc('definir_autorizacao_da_maternidade', {
+    p_caso_id: casoId,
+    p_url: autorizacao ?? '',
+  })
+  if (error) throw new Error(`O caso foi salvo, mas a autorização da maternidade não: ${error.message}`)
+}
+
+/**
+ * O link da autorização da maternidade de um caso, ou nulo. A RLS só devolve
+ * para atendimento, adm e as telas Comercial e Calendário — quem abre o
+ * formulário do caso.
+ */
+export function useAutorizacaoDaMaternidade(casoId: string | null, habilitado = true) {
+  return useQuery({
+    queryKey: [CHAVE, 'autorizacao', casoId],
+    enabled: habilitado && casoId !== null,
+    staleTime: 0,
+    queryFn: async (): Promise<string | null> => {
+      const { data, error } = await supabase
+        .from('autorizacoes_da_maternidade')
+        .select('url')
+        .eq('caso_id', casoId ?? '')
+        .maybeSingle()
+      if (error) throw new Error(error.message)
+      return data?.url ?? null
+    },
+  })
 }
 
 /** Registra o termo quando ele mudou. Só atendimento e adm — como quem cria. */
@@ -360,6 +399,7 @@ export function useCriarCaso() {
       })
       if (error) throw new Error(error.message)
       await registrarTermoSeMudou(data, n.termo, null)
+      await salvarAutorizacao(data, n.autorizacao)
       if (n.venda) await salvarVendaDoCaso(data, n.venda)
       return data
     },
@@ -410,6 +450,8 @@ export function useFecharLead() {
       })
       if (error) throw new Error(error.message)
       await registrarTermoSeMudou(data, n.termo, null)
+      // O fechamento da HNSG também pede a autorização: o caso nasce aqui.
+      await salvarAutorizacao(data, n.autorizacao)
       return data
     },
     onSettled: () => {
@@ -527,6 +569,7 @@ export function useEditarCasoDoCalendario() {
       })
       if (error) throw new Error(error.message)
       await registrarTermoSeMudou(e.casoId, e.termo, e.termoAntes)
+      await salvarAutorizacao(e.casoId, e.autorizacao)
       if (e.venda) await salvarVendaDoCaso(e.casoId, e.venda)
     },
     onSettled: (_r, _e, { casoId }) => {
