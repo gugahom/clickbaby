@@ -52,6 +52,8 @@ export interface MaternidadeOpcao {
   nome: string
   /** A cor do evento no Google para esta maternidade. */
   cor_calendar: string | null
+  /** O caso daqui leva o link da autorização da maternidade (10/12/2026: a HNSG). */
+  pede_autorizacao: boolean
 }
 
 /**
@@ -72,7 +74,7 @@ export function useCadastros(ativo: boolean) {
     queryFn: async () => {
       const [pacotes, maternidades] = await Promise.all([
         supabase.from('pacotes').select('id, nome, slug, cor_calendar').eq('ativo', true).order('nome'),
-        supabase.from('maternidades').select('id, sigla, nome, cor_calendar').eq('ativo', true).order('sigla'),
+        supabase.from('maternidades').select('id, sigla, nome, cor_calendar, pede_autorizacao').eq('ativo', true).order('sigla'),
       ])
       if (pacotes.error) throw pacotes.error
       if (maternidades.error) throw maternidades.error
