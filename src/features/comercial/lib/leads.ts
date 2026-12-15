@@ -326,3 +326,31 @@ export function normalizarBusca(texto: string): string {
     .toLowerCase()
     .trim()
 }
+
+/**
+ * O NOME DO CONTATO NO CELULAR (15/12/2026, pedido do gestor). Sem robô no
+ * WhatsApp, a regra do comercial é: número SALVO no celular é cliente que já
+ * está no funil; número sem nome ainda precisa entrar. E o nome salvo já leva a
+ * DPP — "ERIKA DPP 03/03" —, para quem abre a conversa saber de quando é o parto.
+ */
+export function nomeDoContato(lead: Pick<Lead, 'maeNome' | 'dpp'>): string {
+  const nome = lead.maeNome.trim().toUpperCase()
+  return lead.dpp ? `${nome} DPP ${diaCurto(lead.dpp)}` : nome
+}
+
+/** Escapa o texto de um campo de vCard 3.0 (barra, vírgula, ponto e vírgula, quebra). */
+function escaparVcard(texto: string): string {
+  return texto.replace(/\\/g, '\\\\').replace(/,/g, '\\,').replace(/;/g, '\\;').replace(/\r?\n/g, '\\n')
+}
+
+/**
+ * O CARTÃO DE CONTATO (.vcf) do lead: só o nome do contato e o telefone. É o
+ * formato que o celular abre como "salvar contato" — no Android, escolhendo a
+ * conta do Google, que é onde a equipe guarda os números. Nada além disso vai
+ * no cartão: ele sai do sistema e fica na agenda do aparelho.
+ */
+export function cartaoDeContato(lead: Pick<Lead, 'maeNome' | 'dpp' | 'telefone'>): string {
+  const nome = escaparVcard(nomeDoContato(lead))
+  const telefone = `+${lead.telefone.replace(/\D/g, '')}`
+  return ['BEGIN:VCARD', 'VERSION:3.0', `N:;${nome};;;`, `FN:${nome}`, `TEL;TYPE=CELL:${telefone}`, 'END:VCARD', ''].join('\r\n')
+}

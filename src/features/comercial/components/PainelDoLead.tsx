@@ -18,6 +18,7 @@ import {
   type Lead,
 } from '../lib/leads'
 import { AtividadeDoLead } from './AtividadeDoLead'
+import { ContatoNoGoogle } from './ContatoNoGoogle'
 import { DaPlanilha } from './DaPlanilha'
 import { DialogoPassar, DialogoPerdido, DialogoReabrir, DialogoRetorno } from './DialogosDoLead'
 import { DialogoFechou } from './DialogoFechou'
@@ -196,6 +197,7 @@ export function PainelDoLead({
                 </span>
               </Campo>
               <Campo rotulo="DPP">{lead.dpp ? diaCurto(lead.dpp) : null}</Campo>
+              <ContatoNoGoogle lead={lead} />
               <Campo rotulo="Maternidade">{lead.maternidadeNome}</Campo>
               <Campo rotulo="Com quem está">{lead.vendedorNome}</Campo>
               <Campo rotulo="Origem">
