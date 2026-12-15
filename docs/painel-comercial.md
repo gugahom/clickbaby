@@ -135,44 +135,57 @@ GRANT só de SELECT para `authenticated` (escrita só por RPC); entradas no
 
 ---
 
-## 4. Tela — `/quadro/comercial`
+## 4. O CRM — `/quadro/comercial`
 
-Para os comerciais e a gestão (tela `comercial`). O relatório externo continua em Relatórios.
+**A meta (18/11/2026, do gestor): um CRM PREMIUM.** Não é uma aba do Quadro: é uma página própria,
+com barra, cabeçalho e busca dela. Para quem é do papel comercial é o sistema inteiro (entra direto
+nele, sem a barra do Quadro); para a gestão, um item da barra lateral, e a logo do CRM leva de volta
+às outras áreas.
 
-```
-┌ Comercial ───────────────────────────── [Buscar mãe ou telefone] [+ Novo lead] ┐
-│ Para hoje 12 · Urgentes 4 · Repescagem 9 · Fechados no mês 23 (31%)            │
-│ [Hoje] [Funil] [Todos] [Calendário] [Pós-venda]                                │
-├───────────────────────────────────────────────┬───────────────────────────────┤
-│ fila de trabalho (prioridade, DPP, último     │ FICHA DO LEAD                 │
-│ contato, próximo passo, vendedor, ações)      │ dados · WhatsApp (wa.me)      │
-│                                               │ registrar contato · retorno   │
-│                                               │ passar · fechar · perdido     │
-│                                               │ linha do tempo                │
-└───────────────────────────────────────────────┴───────────────────────────────┘
-```
+### As referências (pesquisadas em 18/11) e o que cada uma deu
 
-- **Hoje** (abre aqui): a fila na ordem do que vence — retornos atrasados, urgentes, retornos de
-  hoje, novos sem contato. Cada um vê o seu por padrão (o vendedor vê os da fase de venda; quem
-  faz repescagem vê a fila dela), com chave "Todos".
-- **Funil**: Novo · Em contato · Negociando · Repescagem · Ganho/Perdido do mês; arrastar só no
-  mouse, como as seções do Quadro.
-- **Todos**: a planilha como tabela, com `FiltrosDeBusca`: mês da DPP, origem, vendedor,
-  prioridade, situação; exportar CSV.
-- **Calendário**: o calendário atual, trazido para dentro (mesmos componentes). **[a confirmar]**
-  se ele sai da barra lateral ou fica nos dois lugares — hoje o ADM também o usa.
-- **Pós-venda**: o modo comercial que hoje mora no relatório externo (ofertas e retorno agendado)
-  — é o trabalho da Vavá com BIRTH, Reels, Foto/Livro e New Born.
-- **Ficha**: dados; botão **WhatsApp** que abre a conversa por `wa.me` no WhatsApp Web do
-  computador (funciona JÁ, sem API); "Registrar contato" com chips e atalhos de retorno (+1, +3,
-  +7 dias); Passar; **Fechar venda** (abre o formulário do caso já preenchido, com a tabela de
-  preços); Perdido; linha do tempo. Com a API do WhatsApp, a conversa entra nessa coluna.
-- **Números**: só a faixa de 4 KPIs no topo por enquanto (painel enxuto). Conversão por origem
-  e por vendedor na fase C.
+| CRM | O que veio dele |
+|---|---|
+| **Pipedrive** | todo negócio aberto tem um PRÓXIMO PASSO; o funil ordenado por ele; o atrasado em vermelho |
+| **Close** | "smart views": listas que se esvaziam sozinhas conforme o trabalho anda (as visões de Leads) e a caixa de "hoje" × "futuro" (o Início e a agenda) |
+| **HubSpot** | a ficha como "preview" numa gaveta ao lado da tabela; as visões como abas com contagem |
+| **Attio / Twenty** | a busca rápida no Ctrl K / "/"; ficha com detalhes + linha do tempo; tabela e quadro como duas formas da mesma lista |
+| **Kommo** | é o CRM de WhatsApp do Brasil: o lugar reservado para as Conversas, ligadas ao lead (fase D) |
 
-O sino chama o dono do lead quando um retorno dele vence (derivado, como o resto).
+O componente de painel que o gestor mandou (um "app dashboard shell" de shadcn) é REFERÊNCIA DE
+ESTRUTURA — barra recolhível que vira gaveta no celular, cabeçalho com caminho e busca, cartões de
+número, tabela que ordena com filtros e paginação —, e foi feito com as peças da casa: sem shadcn,
+sem lucide, sem as cores dele. Os gráficos dele ficam para a página de Desempenho (fase C).
 
----
+### As páginas (`crm/navegacao.ts`, a tabela única)
+
+- **Início** — saudação, quatro números (para hoje, urgentes, em negociação, fechados no mês com a
+  conversão e a comparação com o mês anterior quando ele tem dado), a **fila de hoje** em cinco
+  grupos (retorno atrasado, retorno de hoje, novos, repescagem, sem próximo passo) e a **agenda** dos
+  retornos dos próximos sete dias.
+- **Leads** — a planilha como tabela: visões com contagem (Abertos, Sem próximo passo, Urgentes,
+  Repescagem, Fechados, Perdidos, Todos), busca e filtros (maternidade, origem, prioridade,
+  vendedor), colunas que ordenam, 25 por página. No celular vira lista de cartões.
+- **Funil** — colunas por situação (Novos, Em contato, Negociando, e Fechou/Perdido do mês),
+  ordenadas pelo próximo passo. Arrastar (só no mouse) abre o MESMO gesto da ficha: registrar
+  contato (já com "mandou proposta" em Negociando), fechou, perdido.
+- **Distribuição** — quem atende cada maternidade e quem faz a repescagem. Todo mundo lê; só a tela
+  Equipe muda.
+- **Em breve**, cada uma dizendo o que vai ser e a fase: Conversas (D), Agenda (B), Pós-venda (B),
+  Vendas (F), Desempenho (C), Automações (E), Monte seu pacote (G). Agenda e Pós-venda levam ao lugar
+  onde esse trabalho mora hoje (o Calendário e o modo comercial do relatório externo).
+
+### O que vale em todas
+
+- **A ficha do lead** abre numa gaveta à direita (`?lead=` no endereço) e não bloqueia a lista:
+  tocar em outro lead troca a ficha. No alto, a contagem do prazo no lugar do retrato, WhatsApp e
+  Registrar contato à vista, o resto em "Mais". No corpo: próximo passo, régua do prazo, detalhes,
+  atividade.
+- **A lente Meus · Equipe** no cabeçalho vale para Início, Leads e Funil.
+- **A busca rápida** (Ctrl K, ⌘ K, "/") acha a família pelo nome ou pelo telefone, leva a qualquer
+  página e cria lead.
+- **A cor é da casa:** a barra no índigo da marca, o rosa marcando a página aberta, siglas de
+  maternidade em mono (a regra do sistema), e a contagem do prazo com a legenda da planilha.
 
 ## 5. Fases
 
@@ -203,14 +216,79 @@ Anotações para quando chegar a vez:
 
 ---
 
-## 6. Perguntas que ainda faltam
+## 6. Respostas do gestor (18/11) e o que ainda falta
 
-1. **Vendedor por maternidade**: além de GNDI → Guizão e HSC → Rafinha, a lista do "Partos 2026"
-   (Guizão: Brígida, HNSG, Unimed, Curitiba, Mackenzie, Rocio, Marillac; Rafinha: Santa Cruz)
-   vale para os leads também? Fátima, Graças e Materdei ficam com quem?
-2. **Repescagem**: só a Vavá? E começa exatamente no prazo (DPP − 10)?
-3. **"CELL GUI / CELL RAFA"** é o lead que o próprio vendedor trouxe?
-4. **"Sem WhatsApp"** é perda, ou vira ligação?
-5. **Importação**: só os meses com DPP pela frente (NOV/26 em diante) entram como leads vivos? Os
-   meses passados entram como histórico, para os números já nascerem com comparação?
-6. **Calendário**: sai da barra lateral e vira só aba do Comercial, ou fica nos dois lugares?
+Respondido:
+- **Vendedor por maternidade**: a lista do "Partos 2026" vale para os leads, e **Fátima, Graças e
+  Materdei ficam com o Guizão**. Na prática: tudo com o Guizão, menos a Santa Cruz (Rafinha). A
+  tela já tem o cadastro ("Quem atende o quê", só para quem tem a tela Equipe) — falta preencher.
+- **Repescagem**: só a Vavá, a partir do prazo (DPP − 10).
+- **"Sem WhatsApp"** é perda (como "já nasceu").
+- **Importação**: os meses passados entram como HISTÓRICO, para o painel de números já nascer com
+  comparação; os meses com DPP pela frente entram como leads vivos.
+- **Calendário**: fica nos dois lugares (barra lateral e aba do Comercial), **mas criar caso
+  passa a ser só do comercial** — isso muda `criar_caso` (hoje é `eh_adm()`) e o "+ Novo caso" do
+  Calendário; entra na fase B, junto com "fechar venda → caso".
+
+Falta:
+1. **"CELL GUI / CELL RAFA"** — o usuário vai perguntar ao gestor. Enquanto isso, a origem
+   `vendedor` ("Celular do vendedor" na tela) cobre os dois, com o detalhe no texto da origem.
+
+---
+
+## 7. O que já está feito
+
+- **A1 — banco** (migration `20261118150001`): tabelas, view, RPCs, eventos com `lead_id`, 29
+  testes pgTAP. Branch `feat/comercial-leads-banco`.
+- **A2 — o CRM** (`src/features/comercial`, branch `feat/comercial-tela`): ver a seção 4. A
+  primeira versão (uma página com abas, dentro do Quadro) foi recusada pelo gestor no mesmo dia
+  ("ficou tudo muito amontoado"; "é uma NOVA PÁGINA"; "um CRM premium") e virou o CRM.
+- **A3 — importação** (01/12/2026; banco na migration `20261201055739`, tela em
+  `paginas/ImportarDoCrm.tsx` e `importacao/planilha.ts`): a gestão solta as abas em CSV na página
+  "Importar planilha" do CRM, diz quem é quem na coluna Responsável e confere antes de importar. A
+  preocupação do usuário mandou no desenho — **lead não é caso, e a importação não pode encher a
+  agenda**: os leads entram SÓ no CRM, num lote **EM TESTE** (o Fechou só marca a venda, sem caso,
+  até a gestão liberar), e o lote se **desfaz** (saem os leads que ninguém mexeu). A venda e a perda
+  da planilha entram encerradas **sem data**; os contatos da planilha ficam no retrato da linha
+  ("Na planilha", na ficha), e não viram contatos do CRM — a planilha não tem a hora de cada um. Um
+  telefone, um lead: as 591 linhas de NOV/26 a MAR/27 viraram 556 leads (33 telefones repetidos,
+  6 com nomes diferentes). O script local que este plano previa virou a tela: assim quem importa é
+  a gestão, com a conta dela, e nada passa por `service_role`. Os CSVs continuam fora do repositório.
+
+---
+
+## 8. A fase B — o plano (24/11/2026)
+
+Decidido com o usuário nesse dia, em cima do que o gestor já tinha dito em 18/11:
+
+- **"Fechou" abre o formulário do caso JÁ PREENCHIDO** com o lead (mãe, bebê, maternidade, DPP,
+  New Born) — o mesmo formulário do Calendário, com a tabela de preços. Salvar cria o caso, lança
+  a venda, grava o contrato e fecha o lead numa transação só (`fechar_lead`). O evento vai sozinho
+  para o Google pelo sync, como todo caso criado no sistema.
+- **Valor e contrato são OBRIGATÓRIOS no fechamento** — a linha do pacote e o link. A trava é do
+  banco. Pelo Calendário os dois seguem opcionais.
+- **Criar caso é da tela Comercial** (vendedores e gestão); coordenação e financeiro deixam de
+  criar. Editar e cancelar continuam do ADM.
+- **Caso que já existe não se duplica:** antes de criar, o fechamento mostra os casos parecidos
+  (mesmo primeiro nome da mãe, até 60 dias da DPP) e oferece LIGAR a um deles. Ligar a um caso
+  sem valor ou sem contrato pede os dois ali mesmo — menos no BIRTH, que nasce sem contrato.
+
+### As entregas, em ordem
+
+| | Entrega | Onde |
+|---|---|---|
+| **B1** ✅ | banco: `fechar_lead`, `casos_parecidos_do_lead`, `criar_caso` da tela Comercial, o "+ Novo caso" do Calendário seguindo a regra | PR para a main (`feat/comercial-fechar-lead-banco`) |
+| **B2** ✅ | tela: "Fechou" na ficha e no Funil abrindo o formulário preenchido; os casos parecidos com "ligar a este"; o lead ganho mostra o caso dele (abrir no Calendário/Quadro) | `feat/comercial-tela` → homologação |
+| **B3** ✅ | **Agenda** dentro do CRM (`/comercial/agenda`): o Calendário com os mesmos componentes, mais os RETORNOS dos leads como um tipo de item | `feat/comercial-tela` |
+| **B4** | **Pós-venda** dentro do CRM (`/comercial/pos-venda`): o modo comercial do relatório externo (ofertas de Birth, Reels, New Born e Foto/Livro, e o retorno agendado) | `feat/comercial-tela` |
+| **A3** ✅ | importação das planilhas: um lote em teste, que se desfaz; a venda e a perda da planilha encerradas sem data | página "Importar planilha" do CRM (gestão) |
+
+### Para levar ao gestor antes de ligar o B na operação
+
+1. **Quem escreve o parto na agenda depois do B?** Fechado no CRM, o evento vai sozinho. Se a
+   equipe continuar escrevendo o mesmo parto à mão no Google, o sync cria um SEGUNDO caso. A
+   regra precisa ser: venda fechada no CRM não se escreve na agenda.
+2. **Pós-venda tem dono?** As ofertas (Birth, Reels, New Born, Foto/Livro) não têm vendedor. A
+   planilha "Partos 2026" diz que é a Vavá; a lente "Meus" do Pós-venda pode ser "quem faz
+   repescagem", ou todo mundo vê tudo.
+3. **"CELL GUI / CELL RAFA"** — ainda aberto.

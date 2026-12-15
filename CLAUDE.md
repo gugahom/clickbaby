@@ -2392,6 +2392,41 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
   editar e cancelar não mudaram. Enquanto agenda e CRM convivem, `casos_parecidos_do_lead`
   (mesmo primeiro nome, até 60 dias da DPP, sem outro lead) deixa o fechamento LIGAR a um caso
   que já existe (`marcar_lead_ganho`) em vez de duplicar — sugestão, nunca ligação automática.
+  **O CRM `/quadro/comercial`** (18/11/2026, fase A2; `src/features/comercial`, desenho em
+  `docs/painel-comercial.md`, seção 4). O gestor pediu "um CRM PREMIUM" e recusou a primeira versão,
+  uma página com abas dentro do Quadro ("muito amontoado"). Virou uma PÁGINA PRÓPRIA, fora do
+  `AppShell` (rota irmã dele no `router.tsx`): `CrmLayout` com barra (`BarraDoCrm`, índigo da marca,
+  recolhível, gaveta no celular), cabeçalho (`CabecalhoDoCrm`: onde se está, busca rápida, lente
+  Meus · Equipe, Novo lead) e as páginas de `crm/navegacao.ts` — Início (números, fila de hoje,
+  agenda), Leads (tabela com visões, filtros, ordem e página), Funil (colunas por situação; arrastar
+  abre o MESMO gesto da ficha), Distribuição, e as "em breve" (Conversas, Agenda, Pós-venda, Vendas,
+  Desempenho, Automações, Monte seu pacote), cada uma com a fase e, quando existe, o caminho de hoje.
+  **QUEM VENDE (papel `comercial`) TEM O CRM COMO O SISTEMA INTEIRO** (`temPaginaPropriaDoComercial`,
+  em `destinos.ts`): "/" leva a ele, o `AppShell` some com a navegação e a logo volta para o CRM. O
+  item "Comercial" na barra do Quadro é só da gestão, e a logo do CRM abre as outras áreas dela.
+  Os leads chegam UMA vez, no layout (`crm/contexto.ts`), e as páginas recortam — fila, tabela e
+  funil não discordam. A ficha é uma GAVETA à direita que NÃO bloqueia a lista (`PainelDoLead`,
+  `?lead=`): tocar em outro lead troca a ficha. A busca rápida (`PaletaDeComandos`) abre com Ctrl K,
+  ⌘ K ou "/". "Meus" é `ehMeu` (`lib/leads.ts`): na venda, o vendedor do lead; na repescagem, quem
+  tem `faz_repescagem` — sem ninguém marcado, continua com o vendedor. O WhatsApp é só o link
+  `wa.me`. Sem Realtime: a lista relê a cada minuto.
+  **"FECHOU" CRIA O CASO** (24/11/2026, fase B2, `components/DialogoFechou.tsx`): primeiro os casos
+  parecidos da agenda (`casos_parecidos_do_lead`) — com algum, LIGAR a ele (`marcar_lead_ganho`, e a
+  venda do pacote e o contrato são cobrados ali se o caso não os tem, menos no BIRTH); sem nenhum,
+  o formulário do Calendário em modo FECHAMENTO (`FecharVendaDialogo`, aberto com mãe, bebê,
+  maternidade, DPP e New Born do lead) grava tudo por `fechar_lead`. A ficha do lead ganho mostra o
+  caso e "Ver na agenda". **As animações de entrada da ficha e da gaveta são `backwards`, NUNCA
+  `both`**: o transform que fica depois do fim vira a referência dos menus `fixed` de dentro, e o
+  "Mais" da ficha abria fora da tela.
+  **A AGENDA MORA NO CRM** (24/11/2026, fase B3, `paginas/AgendaDoCrm.tsx`): é a `CalendarioPage` de
+  sempre — uma página, não duas — com três ajustes que só o CRM passa: `extras` (os RETORNOS
+  combinados com os leads abertos, tipo de item `retorno`, na cor Flamingo e vermelhos quando
+  vencem; seguem a lente Meus · Equipe), `onAbrirExtra` (tocar num retorno abre a ficha do lead) e
+  `semQuadro` (quem vende não tem o Quadro; o link "Abrir o caso no Quadro" sai do detalhe). O
+  Calendário da barra lateral continua igual: sem `extras`, o tipo "retorno" nem aparece no filtro.
+  As referências (Pipedrive, Close, HubSpot, Attio, Twenty, Kommo) e o que veio de cada uma estão no
+  doc; o "app dashboard shell" que o gestor mandou é referência de ESTRUTURA, feito com as peças da
+  casa — sem shadcn nem lucide —, e os gráficos dele são da futura página de Desempenho.
   **O EDITAR DO LEAD QUEBRAVA, E O TELEFONE GANHOU O NONO DÍGITO** (01/12/2026, migration
   `20261201055733`). `editar_lead` montava a lista de campos do evento com `v_campos || 'dpp'`, e
   o literal sem tipo era lido como ARRAY ("malformed array literal"): toda edição que mudava algum
@@ -2424,6 +2459,18 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
     linha — erro de banco vai para o log, e nome e telefone não.
   * A view ganhou `lote_em_teste` e `encerrado_na_planilha` (DROP + CREATE: o `l.*` só pega coluna
     nova recriando).
+  * **NA TELA** (`paginas/ImportarDoCrm.tsx`, em Ajustes → "Importar planilha"): a gestão solta as
+    abas em CSV, diz quem é quem na coluna Responsável (o nome que aparece quase só na repescagem é
+    sugerido como repescagem, e ali o lead volta para o vendedor da ORIGEM, tirado da própria
+    planilha — nome de gente não mora no código) e confere os números e os avisos antes de importar.
+    O leitor (`importacao/planilha.ts`) é função pura, com `normalizarTelefone` espelho EXATO do
+    banco; conferido contra as cinco abas reais: 591 linhas → 556 leads. Desfazer e liberar moram
+    na mesma página. A ficha mostra o bloco **"Na planilha"** (`DaPlanilha`), o "Fechou" do lead em
+    teste só marca a venda (`DialogoFechouEmTeste`, sem procurar caso parecido: ligar escreveria
+    venda e contrato num caso de verdade), e a régua do prazo não marca "Entrou" (a data é a da
+    importação). **"Novo" na fila do Hoje é a SITUAÇÃO, não a contagem de contatos**
+    (`grupoDoHoje`): o lead importado já em contato tem zero contato registrado aqui e não é novo
+    — `contatoSoNaPlanilha` é a regra das frases "contato pela planilha".
   **A TELA INICIAL NOVA: LEMBRETE DE 10 DIAS, METAS E A SEMANA** (01/12/2026, desenho do gestor,
   migration `20261201200637`).
   * **O LEMBRETE RECORRENTE** ("a cada 10 dias esse lead precisa ser lembrado para o vendedor") é
@@ -2437,6 +2484,16 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
   * **O DESEMPENHO** (`desempenho_do_comercial`): por pessoa e dia, o vendido (linhas de
     `vendas_do_caso` lançadas no dia — **a venda conta para quem a LANÇOU**, que no CRM é quem
     apertou "Fechou"), os casos com venda e os contatos registrados. Soma do banco.
+  * **NA TELA** (`paginas/InicioDoCrm.tsx`, o desenho do gestor): quatro cartões que levam às
+    visões de Leads (Para hoje, Urgente, Atenção, Recorrentes), a meta da semana e a do time, a
+    semana dia a dia (vendido e contatos, com setas para as semanas de antes) e o RANKING do time
+    com período e métrica. Quem vende vê o seu; a GESTÃO (tela Equipe) vê o geral e filtra por
+    vendedor — tocar numa pessoa do ranking põe o Início nela. **A FILA DE HOJE SAIU DO INÍCIO**
+    (decisão do usuário): é a primeira visão da página de Leads, "Para hoje" (`FilaDeHoje`), com o
+    grupo novo "Recorrentes". O lead com lembrete marcado e ainda não vencido SAI da fila até o
+    dia dele, e não conta como "sem próximo passo". As metas se definem em Ajustes → **Metas**
+    (`MetasDoCrm`). E a barra do CRM, recolhida, ABRE POR CIMA no mouse, como a do Quadro; o
+    botão do rodapé fixa ou recolhe.
 - **A TELA COMERCIAL** (01/10/2026, migrations `20261001001602` e `20261001001607`) é a sétima,
   do padrão dos papéis `comercial` e `gestao`. **Desde 01/10/2026 (migration
   `20261001143922`) ela abre o RELATÓRIO EXTERNO INTEIRO** — `exigir_operacao` aceita a tela

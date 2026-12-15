@@ -2,14 +2,23 @@ import { createBrowserRouter, Navigate } from 'react-router'
 import { AppShell } from './layout/AppShell'
 import { RotaProtegida } from './guards/RotaProtegida'
 import { RotaDaTela } from './guards/RotaDaTela'
+import { Inicio } from './guards/Inicio'
 import { CalendarioPage } from '@/features/calendario/CalendarioPage'
 import { DespesasPage } from '@/features/despesas/DespesasPage'
 import { LoginPage } from '@/features/auth/LoginPage'
-import { QuadroPage } from '@/features/quadro/QuadroPage'
 import { EquipePage } from '@/features/equipe/EquipePage'
 import { RelatoriosPage } from '@/features/relatorios/RelatoriosPage'
 import { RelatorioExternoPage } from '@/features/relatorios/externo/RelatorioExternoPage'
 import { PerfilPage } from '@/features/perfil/PerfilPage'
+import { CrmLayout } from '@/features/comercial/crm/CrmLayout'
+import { InicioDoCrm } from '@/features/comercial/paginas/InicioDoCrm'
+import { LeadsDoCrm } from '@/features/comercial/paginas/LeadsDoCrm'
+import { FunilDoCrm } from '@/features/comercial/paginas/FunilDoCrm'
+import { AgendaDoCrm } from '@/features/comercial/paginas/AgendaDoCrm'
+import { ConfiguracoesDoCrm } from '@/features/comercial/paginas/ConfiguracoesDoCrm'
+import { ImportarDoCrm } from '@/features/comercial/paginas/ImportarDoCrm'
+import { MetasDoCrm } from '@/features/comercial/paginas/MetasDoCrm'
+import { EmBreveDoCrm } from '@/features/comercial/paginas/EmBreveDoCrm'
 
 /**
  * Rotas do MVP. As telas do plano (seção 7 de docs/plano.md) entram como irmãs
@@ -47,7 +56,8 @@ export const router = createBrowserRouter(
             // `RotaDaTela` e a migration 20260930232424.
             {
               element: <RotaDaTela tela="quadro" />,
-              children: [{ index: true, element: <QuadroPage /> }],
+              // Quem vende entra direto no Comercial — a página dele.
+              children: [{ index: true, element: <Inicio /> }],
             },
             // O perfil é de qualquer pessoa logada — inclusive, e sobretudo,
             // de quem opera: é ali que a senha inicial compartilhada morre.
@@ -73,6 +83,30 @@ export const router = createBrowserRouter(
             {
               element: <RotaDaTela tela="calendario" />,
               children: [{ path: 'calendario', element: <CalendarioPage /> }],
+            },
+          ],
+        },
+        {
+          // O CRM DO COMERCIAL (18/11/2026) é uma página PRÓPRIA, fora da
+          // moldura do Quadro: tem a barra, o cabeçalho e a busca dele — ver
+          // `CrmLayout`. Aqui a tela é também a segurança: a RLS dos leads
+          // confere `tem_tela('comercial')`.
+          element: <RotaDaTela tela="comercial" />,
+          children: [
+            {
+              path: 'comercial',
+              element: <CrmLayout />,
+              children: [
+                { index: true, element: <InicioDoCrm /> },
+                { path: 'leads', element: <LeadsDoCrm /> },
+                { path: 'funil', element: <FunilDoCrm /> },
+                { path: 'agenda', element: <AgendaDoCrm /> },
+                { path: 'configuracoes', element: <ConfiguracoesDoCrm /> },
+                { path: 'importar', element: <ImportarDoCrm /> },
+                { path: 'metas', element: <MetasDoCrm /> },
+                // As páginas que ainda não chegaram — ver `navegacao.ts`.
+                { path: ':pagina', element: <EmBreveDoCrm /> },
+              ],
             },
           ],
         },

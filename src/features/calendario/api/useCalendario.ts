@@ -31,7 +31,13 @@ import { diaDoNascimento, emBrasilia, hojeEmBrasilia, inicioDoDiaEmBrasilia, som
  * verdade esperando alguém confirmar o pacote.
  */
 
-export type TipoDeItem = 'parto' | 'hora_marcada' | 'entrega_combinada'
+/**
+ * 'retorno' é o retorno combinado com um LEAD (24/11/2026, fase B3): ele não vem
+ * daqui — quem o entrega é a Agenda do CRM (`extras` de `CalendarioPage`), e só
+ * lá ele existe. Não tem caso: `casoId` vem vazio e o lead vai em `leadId`.
+ * ('prazo' saiu em 26/11/2026, quando o calendário virou espelho do Google.)
+ */
+export type TipoDeItem = 'parto' | 'hora_marcada' | 'entrega_combinada' | 'retorno'
 
 export interface ItemDoCalendario {
   chave: string
@@ -75,6 +81,8 @@ export interface ItemDoCalendario {
    * ('atualizando'). O sync resolve em até um ciclo.
    */
   google: 'enviando' | 'atualizando' | null
+  /** Só no 'retorno': o lead que abre ao tocar. */
+  leadId?: string
 }
 
 export interface Feriado {
@@ -397,6 +405,58 @@ export function useCriarCaso() {
     },
     onSettled: () => {
       void invalidarVendas(queryClient)
+      agendarRecargaDoQuadro(queryClient)
+      return queryClient.invalidateQueries({ queryKey: [CHAVE] })
+    },
+  })
+}
+
+/**
+ * FECHAR O LEAD CRIA O CASO (24/11/2026, fase B do CRM, `fechar_lead`). O MESMO
+ * caso de `useCriarCaso`, montado do mesmo jeito (`previsao`, `camposNovos`), mas
+ * numa transação só com a venda, o contrato e o lead — por isso a venda vai
+ * DENTRO da chamada, e não depois como no Calendário. A linha do pacote e o
+ * contrato são obrigatórios: o banco recusa sem eles. Só o termo vem depois,
+ * como em toda criação de caso.
+ */
+export interface FechamentoDoLead extends Omit<NovoCaso, 'venda'> {
+  leadId: string
+  venda: MudancaDaVenda
+}
+
+export function useFecharLead() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (n: FechamentoDoLead): Promise<string> => {
+      const { data, error } = await supabase.rpc('fechar_lead', {
+        p_lead_id: n.leadId,
+        p_mae_nome: n.maeNome,
+        p_bebe_nome: n.bebeNome,
+        p_pacote_id: n.pacoteId,
+        p_maternidade_id: n.maternidadeId,
+        p_previsao_em: previsao(n.dia, n.hora),
+        p_vendas: n.venda.novas.map((v) => ({
+          item: v.item,
+          valor: v.valor,
+          descricao: v.descricao,
+          // A condição do cartão: as duas juntas, ou nenhuma.
+          parcelas: v.valorParcela !== null ? v.parcelas : null,
+          valor_parcela: v.valorParcela,
+        })),
+        p_contrato: n.venda.contrato ?? '',
+        p_click_home: n.clickHome,
+        p_sem_hora: n.hora === '',
+        ...camposNovos(n),
+      })
+      if (error) throw new Error(error.message)
+      await registrarTermoSeMudou(data, n.termo, null)
+      // O fechamento da HNSG também pede a autorização: o caso nasce aqui.
+      await salvarAutorizacao(data, n.autorizacao)
+      return data
+    },
+    onSettled: () => {
+      void invalidarVendas(queryClient)
+      void queryClient.invalidateQueries({ queryKey: ['comercial'] })
       agendarRecargaDoQuadro(queryClient)
       return queryClient.invalidateQueries({ queryKey: [CHAVE] })
     },
