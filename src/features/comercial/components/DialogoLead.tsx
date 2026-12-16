@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type KeyboardEvent } from 'react'
 import { CampoTexto } from '@/components/ui/CampoTexto'
 import { Dialogo } from '@/components/ui/Dialogo'
 import { Dropdown } from '@/components/ui/Dropdown'
@@ -17,17 +17,20 @@ import { CampoNota, Escolhas } from './Escolhas'
 /**
  * NOVO LEAD E EDITAR LEAD — o mesmo formulário.
  *
- * O VENDEDOR NÃO SE ESCOLHE NA MÃO por padrão: ele vem da maternidade (o
- * cadastro "quem atende cada maternidade"). Quem precisa de outro escolhe; e
- * na edição o vendedor nem aparece — trocar de mão é "Passar", que deixa
- * registro.
+ * UMA COLUNA SÓ, PARA REGISTRAR RÁPIDO (16/12/2026, pedido do gestor): o que
+ * quase todo lead traz fica à vista, e o nome do bebê e a observação só abrem
+ * para quem marca a caixa. Enter salva. O detalhe da origem e o interesse no
+ * New Born saíram do registro e ficaram no EDITAR — sumir dali também
+ * esconderia o que já está gravado.
+ *
+ * O VENDEDOR É O DA MATERNIDADE, sempre (o cadastro "quem atende cada
+ * maternidade", em Distribuição): a tela diz para quem o lead vai e não
+ * pergunta. Trocar de mão é "Passar", na ficha, que deixa registro.
  *
  * "Monte seu pacote" fica fora da lista: é a origem da página pública da fase
  * G, que nenhuma pessoa digita.
  */
 const ORIGENS_DIGITAVEIS: OrigemLead[] = ['cupom', 'vendedor', 'anuncio', 'instagram', 'indicacao', 'outro']
-
-const AUTOMATICO = 'automatico'
 
 export function DialogoLead({
   lead,
@@ -58,13 +61,14 @@ export function DialogoLead({
     interesseNewBorn: lead?.interesseNewBorn ?? false,
     observacao: lead?.observacao ?? '',
   })
-  const [vendedor, setVendedor] = useState<string>(AUTOMATICO)
+  const [comBebe, setComBebe] = useState(Boolean(lead?.bebeNome))
+  const [comObservacao, setComObservacao] = useState(Boolean(lead?.observacao))
   const [erro, setErro] = useState<string | null>(null)
   const mudar = (parcial: Partial<DadosDoLead>) => setD((antes) => ({ ...antes, ...parcial }))
 
   const maternidades = cadastros?.maternidades ?? []
   const daMaternidade = vendedores.find((v) => v.maternidadeId === d.maternidadeId)?.pessoaId ?? null
-  const nomeDe = (id: string | null) => pessoas.find((p) => p.id === id)?.nome ?? null
+  const quemAtende = pessoas.find((p) => p.id === daMaternidade)?.nome ?? null
 
   const prazo = d.dpp ? somarDias(d.dpp, -10) : null
   const diasAtePrazo = prazo ? diasEntre(hoje, prazo) : null
@@ -74,20 +78,32 @@ export function DialogoLead({
 
   function salvar() {
     setErro(null)
+    // Caixa desmarcada não grava o que ficou escrito nela.
+    const dados: DadosDoLead = {
+      ...d,
+      bebeNome: comBebe ? d.bebeNome : '',
+      observacao: comObservacao ? d.observacao : '',
+    }
     if (lead) {
       editar.mutate(
-        { ...d, leadId: lead.id },
+        { ...dados, leadId: lead.id },
         { onSuccess: onFechar, onError: (e) => setErro(e instanceof Error ? e.message : String(e)) },
       )
       return
     }
     criar.mutate(
-      { ...d, vendedorId: vendedor === AUTOMATICO ? '' : vendedor },
+      { ...dados, vendedorId: '' },
       {
         onSuccess: (r) => onCriado?.(r.id, r.jaExistia),
         onError: (e) => setErro(e instanceof Error ? e.message : String(e)),
       },
     )
+  }
+
+  function enterSalva(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key !== 'Enter' || ocupado || !podeSalvar) return
+    e.preventDefault()
+    salvar()
   }
 
   return (
@@ -97,119 +113,151 @@ export function DialogoLead({
       confirmarDesabilitado={!podeSalvar}
       ocupado={ocupado}
       erro={erro}
-      largo
       onCancelar={onFechar}
       onConfirmar={salvar}
     >
-      <div className="grid gap-x-6 gap-y-4 md:grid-cols-2">
-        <div className="space-y-4">
-          <CampoTexto rotulo="Mãe" valor={d.maeNome} aoMudar={(v) => mudar({ maeNome: v })} autoComplete="off" />
+      <div className="space-y-3.5">
+        <div>
           <CampoTexto
-            rotulo="Bebê"
-            opcional
-            valor={d.bebeNome}
-            aoMudar={(v) => mudar({ bebeNome: v })}
+            rotulo="Mãe"
+            valor={d.maeNome}
+            aoMudar={(v) => mudar({ maeNome: v })}
+            onKeyDown={enterSalva}
             autoComplete="off"
           />
-          <CampoTexto
-            rotulo="Telefone (WhatsApp)"
-            valor={d.telefone}
-            aoMudar={(v) => mudar({ telefone: v })}
-            inputMode="tel"
-            autoComplete="off"
-            ajuda="Com DDD. Um telefone com lead aberto não vira outro lead — abre o que já existe."
-          />
-          <label className="block">
-            <span className="text-sm font-medium">
-              DPP<span className="ml-1 text-xs text-muted-foreground">(data provável do parto)</span>
-            </span>
-            <input
-              type="date"
-              value={d.dpp}
-              onChange={(e) => mudar({ dpp: e.target.value })}
-              className="mt-1.5 h-12 w-full rounded-xl border border-border bg-background px-3 text-base tabular-nums"
+          <Caixa rotulo="Já tem o nome do bebê" marcada={comBebe} onMudar={setComBebe} />
+          {comBebe && (
+            <CampoTexto
+              rotulo="Bebê"
+              valor={d.bebeNome}
+              aoMudar={(v) => mudar({ bebeNome: v })}
+              onKeyDown={enterSalva}
+              autoComplete="off"
+              autoFocus={!lead?.bebeNome}
             />
-            <span className="mt-1 block text-xs text-muted-foreground">
-              {prazo
-                ? `Prazo da venda: ${diaCurto(prazo)} (DPP − 10)${
-                    diasAtePrazo !== null && diasAtePrazo < 0 ? ' — já passou, o lead nasce na repescagem' : ''
-                  }`
-                : 'Sem DPP o lead não tem prazo nem prioridade.'}
-            </span>
-          </label>
-          <div>
-            <span className="text-sm font-medium">Maternidade</span>
-            <div className="mt-1.5">
-              <Dropdown
-                rotulo="Ainda não sabe"
-                itens={[
-                  { id: '', rotulo: 'Ainda não sabe' },
-                  ...maternidades.map((m) => ({ id: m.id, rotulo: `${m.sigla} — ${m.nome}` })),
-                ]}
-                selecionado={d.maternidadeId}
-                onEscolher={(i) => mudar({ maternidadeId: i.id })}
-                buscavel
-                larguraCheia
-                variante="campo"
-              />
-            </div>
-          </div>
+          )}
         </div>
-
-        <div className="space-y-4">
-          <Escolhas
-            rotulo="De onde veio"
-            opcoes={(lead?.origem === 'monte_seu_pacote'
-              ? [...ORIGENS_DIGITAVEIS, 'monte_seu_pacote' as const]
-              : ORIGENS_DIGITAVEIS
-            ).map((id) => ({ id, rotulo: ROTULO_ORIGEM[id] }))}
-            escolhida={d.origem}
-            onEscolher={(origem) => mudar({ origem })}
+        <CampoTexto
+          rotulo="Telefone (WhatsApp, com DDD)"
+          valor={d.telefone}
+          aoMudar={(v) => mudar({ telefone: v })}
+          onKeyDown={enterSalva}
+          inputMode="tel"
+          autoComplete="off"
+        />
+        <label className="block">
+          <span className="text-sm font-medium">
+            DPP<span className="ml-1 text-xs text-muted-foreground">(data provável do parto)</span>
+          </span>
+          <input
+            type="date"
+            value={d.dpp}
+            onChange={(e) => mudar({ dpp: e.target.value })}
+            onKeyDown={enterSalva}
+            className="mt-1.5 h-12 w-full rounded-md border border-border bg-background/60 px-3 text-base tabular-nums"
           />
+          <span className="mt-1 block text-xs text-muted-foreground">
+            {prazo
+              ? `Prazo da venda: ${diaCurto(prazo)} (DPP − 10)${
+                  diasAtePrazo !== null && diasAtePrazo < 0 ? ' — já passou, o lead nasce na repescagem' : ''
+                }`
+              : 'Sem DPP o lead não tem prazo nem prioridade.'}
+          </span>
+        </label>
+        <div>
+          <span className="text-sm font-medium">Maternidade</span>
+          <div className="mt-1.5">
+            <Dropdown
+              rotulo="Ainda não sabe"
+              itens={[
+                { id: '', rotulo: 'Ainda não sabe' },
+                ...maternidades.map((m) => ({ id: m.id, rotulo: `${m.sigla} — ${m.nome}` })),
+              ]}
+              selecionado={d.maternidadeId}
+              onEscolher={(i) => mudar({ maternidadeId: i.id })}
+              buscavel
+              larguraCheia
+              variante="campo"
+            />
+          </div>
+          {!editando && (
+            <p aria-live="polite" className="mt-1 text-xs text-muted-foreground">
+              {d.maternidadeId === '' ? (
+                'O lead vai para quem atende a maternidade. Sem ela, fica sem vendedor.'
+              ) : quemAtende ? (
+                <>
+                  Vai para <strong className="font-bold text-marca">{quemAtende}</strong>, que atende esta maternidade.
+                </>
+              ) : (
+                <span className="font-semibold text-atencao-tinta">
+                  Ninguém atende esta maternidade ainda: o lead fica sem vendedor. Defina em Distribuição.
+                </span>
+              )}
+            </p>
+          )}
+        </div>
+        <Escolhas
+          rotulo="De onde veio"
+          opcoes={(lead?.origem === 'monte_seu_pacote'
+            ? [...ORIGENS_DIGITAVEIS, 'monte_seu_pacote' as const]
+            : ORIGENS_DIGITAVEIS
+          ).map((id) => ({ id, rotulo: ROTULO_ORIGEM[id] }))}
+          escolhida={d.origem}
+          onEscolher={(origem) => mudar({ origem })}
+        />
+        {editando && (
           <CampoTexto
             rotulo="Detalhe da origem"
             opcional
             valor={d.origemDetalhe}
             aoMudar={(v) => mudar({ origemDetalhe: v })}
+            onKeyDown={enterSalva}
             placeholder="CUPOM-GNDI, CELL GUI, nome de quem indicou…"
             autoComplete="off"
           />
-          {!editando && (
-            <div>
-              <span className="text-sm font-medium">Com quem fica</span>
-              <div className="mt-1.5">
-                <Dropdown
-                  rotulo="Da maternidade"
-                  itens={[
-                    {
-                      id: AUTOMATICO,
-                      rotulo: `Quem atende a maternidade${
-                        d.maternidadeId ? ` — ${nomeDe(daMaternidade) ?? 'ninguém definido'}` : ''
-                      }`,
-                    },
-                    ...pessoas.filter((p) => p.podeReceber).map((p) => ({ id: p.id, rotulo: p.nome })),
-                  ]}
-                  selecionado={vendedor}
-                  onEscolher={(i) => setVendedor(i.id)}
-                  buscavel
-                  larguraCheia
-                  variante="campo"
-                />
-              </div>
-            </div>
-          )}
-          <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-border px-3">
-            <input
-              type="checkbox"
-              checked={d.interesseNewBorn}
-              onChange={(e) => mudar({ interesseNewBorn: e.target.checked })}
-              className="size-5 accent-marca"
+        )}
+        <div>
+          {editando && (
+            <Caixa
+              rotulo="Tem interesse no New Born"
+              marcada={d.interesseNewBorn}
+              onMudar={(v) => mudar({ interesseNewBorn: v })}
             />
-            <span className="text-sm font-medium">Tem interesse no New Born</span>
-          </label>
-          <CampoNota rotulo="Observação" valor={d.observacao} aoMudar={(v) => mudar({ observacao: v })} />
+          )}
+          <Caixa rotulo="Adicionar observação" marcada={comObservacao} onMudar={setComObservacao} />
+          {comObservacao && (
+            <CampoNota
+              rotulo="Observação"
+              opcional={false}
+              valor={d.observacao}
+              aoMudar={(v) => mudar({ observacao: v })}
+            />
+          )}
         </div>
       </div>
     </Dialogo>
+  )
+}
+
+/** Uma caixa de marcar sem moldura: abre um campo, e não compete com eles. */
+function Caixa({
+  rotulo,
+  marcada,
+  onMudar,
+}: {
+  rotulo: string
+  marcada: boolean
+  onMudar: (marcada: boolean) => void
+}) {
+  return (
+    <label className="flex min-h-11 w-fit cursor-pointer items-center gap-2.5 pr-3">
+      <input
+        type="checkbox"
+        checked={marcada}
+        onChange={(e) => onMudar(e.target.checked)}
+        className="size-5 accent-marca"
+      />
+      <span className="text-sm font-medium">{rotulo}</span>
+    </label>
   )
 }

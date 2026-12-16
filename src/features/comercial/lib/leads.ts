@@ -263,6 +263,17 @@ export function grupoDoHoje(lead: Lead, hoje: string): GrupoDoHoje | null {
   return 'sem_passo'
 }
 
+/** Tem retorno prometido para hoje ou antes: vem no alto da fila, de qualquer mês. */
+export function ehCombinado(lead: Lead, hoje: string): boolean {
+  const g = grupoDoHoje(lead, hoje)
+  return g === 'atrasado' || g === 'hoje'
+}
+
+/** O resto da fila — a parte que se divide pelo mês da DPP (16/12/2026). */
+export function filaSemCombinados(leads: Lead[], hoje: string): Lead[] {
+  return leads.filter((l) => grupoDoHoje(l, hoje) !== null && !ehCombinado(l, hoje))
+}
+
 /** "lembrete hoje", "lembrete em 4 dias", "lembrete venceu há 2 dias". */
 export function textoDoLembrete(lead: Pick<Lead, 'proximoLembreteEm'>, hoje: string): string | null {
   if (!lead.proximoLembreteEm) return null

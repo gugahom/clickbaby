@@ -22,6 +22,8 @@ export interface ContextoDoCrm {
   escopo: Escopo
   hoje: string
   pessoas: PessoaDoComercial[]
+  /** Só quem é do comercial — os nomes dos filtros (ver `doComercial`). */
+  comercial: PessoaDoComercial[]
   /** O lead com a ficha aberta, para a linha dele aparecer marcada. */
   leadAberto: string | null
   abrirLead: (id: string, aviso?: string) => void

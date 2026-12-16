@@ -2502,6 +2502,20 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
   pessoa vai lá e muda o toggle". Na primeira versão (mesmo dia, de madrugada) ela abria só o
   modo comercial, com um destino chamado "Comercial" que parecia a página comercial. O relatório
   INTERNO continua só da tela Relatórios.
+  **A VENDA NO NOME DE QUEM VENDEU** (16/12/2026, migration `20261216000319`):
+  `vendas_do_caso.vendido_por` é a quem o desempenho credita; `registrado_por` segue sendo quem
+  digitou. Só a gestão (tela Equipe) lança por outra pessoa, no "Vendido por" do `EditorDaVenda`.
+  **O REGISTRO RÁPIDO E OS LEADS POR MÊS** (16/12/2026, pedido do gestor):
+  * **"Novo lead" é UMA COLUNA**: mãe, telefone, DPP, maternidade e de onde veio; o nome do bebê e a
+    observação abrem por caixa, e Enter salva. O vendedor é SEMPRE o da maternidade (Distribuição) — a
+    tela diz para quem vai e não pergunta; trocar é "Passar". Detalhe da origem e interesse no New Born
+    ficaram só no Editar.
+  * **A LISTA SE DIVIDE PELO MÊS DA DPP** (`lib/meses.ts`), como as abas da planilha, e não pelo da
+    entrada: os importados entraram todos no mesmo dia. Cada mês abre e fecha e traz o placar (abertos,
+    fecharam com a conversão, perdidos). Nascem abertos o mês de agora e os que têm urgente. Em "Para
+    hoje", o retorno combinado fica em cima, fora dos meses: promessa não se esconde num mês fechado.
+  * **OS NOMES DOS FILTROS SÃO SÓ O COMERCIAL** (`doComercial`): quem tem a tela e não é da gestão — e,
+    da gestão, só quem atende uma maternidade ou faz a repescagem.
 - **TELAS POR PESSOA** (30/09/2026, pedido do gestor, migration `20260930232424`). Quem vê
   qual tela deixou de ser só o PAPEL: a gestão concede e tira telas pessoa a pessoa na ficha da
   Equipe — é a porta para o que vem, o painel comercial e o financeiro, em que a pessoa entra

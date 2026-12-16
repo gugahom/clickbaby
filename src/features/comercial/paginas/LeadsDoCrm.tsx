@@ -1,9 +1,10 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import clsx from 'clsx'
 import { FiltrosDeBusca } from '@/components/ui/FiltrosDeBusca'
 import { Chevron, IconeConversa, IconeOrdenar } from '@/components/ui/icones'
 import { iniciais } from '@/lib/iniciais'
+import { CabecaDoMes, LEADS_POR_MES, MostrarOResto } from '../components/CabecaDoMes'
 import { FilaDeHoje } from '../components/FilaDeHoje'
 import { LinhaDoLead } from '../components/LinhaDoLead'
 import { PilulaLembrete, PilulaPrazo, PilulaRetorno, PilulaSituacao } from '../components/Pilulas'
@@ -14,6 +15,7 @@ import {
   ROTULO_PRIORIDADE,
   contatoSoNaPlanilha,
   estaAberto,
+  filaSemCombinados,
   grupoDoHoje,
   haQuantoTempo,
   linkDoWhatsapp,
@@ -23,6 +25,7 @@ import {
   type Lead,
   type OrigemLead,
 } from '../lib/leads'
+import { agruparPorMes, mesesQueNascemAbertos, resumosPorMes } from '../lib/meses'
 
 /**
  * AS VISÕES são listas que se esvaziam sozinhas conforme o trabalho anda — as
@@ -103,7 +106,9 @@ const VISOES: { id: Visao; rotulo: string; filtro: (l: Lead, hoje: string) => bo
   { id: 'todos', rotulo: 'Todos', filtro: () => true, ordem: { coluna: 'entrada', direcao: 'desc' } },
 ]
 
-const POR_PAGINA = 25
+const SEM_VENDEDOR = 'sem-vendedor'
+/** O título do mês atravessa a tabela inteira, com ou sem a coluna do vendedor. */
+const COLUNAS = 9
 
 /** Nulo vai sempre para o fim, nos dois sentidos — "sem retorno" não é "o mais cedo". */
 function comparar(a: string | null, b: string | null, direcao: 'asc' | 'desc'): number {
@@ -133,11 +138,17 @@ function valorDaColuna(l: Lead, c: Coluna): string | null {
 /**
  * A PÁGINA DE LEADS: a planilha "PAINEL DE VENDAS" inteira, como tabela de CRM
  * — visões em cima, filtros, colunas que ordenam, e a ficha na gaveta ao lado
- * quando se toca numa linha. No celular a tabela vira a lista de cartões da
+ * quando se toca numa linha.
+ *
+ * DIVIDIDA PELO MÊS DA DPP (16/12/2026), como as abas da planilha: cada mês abre
+ * e fecha, e o título dele já diz o placar. A ordem das colunas vale DENTRO do
+ * mês, e a paginação saiu — quem encurta a lista agora é o mês fechado.
+ *
+ * No celular a tabela vira a lista de cartões da
  * fila, porque oito colunas não cabem em 375px.
  */
 export function LeadsDoCrm() {
-  const { visiveis, carregando, escopo, hoje, leadAberto, abrirLead, registrarContato } = useCrm()
+  const { visiveis, carregando, escopo, hoje, comercial, leadAberto, abrirLead, registrarContato } = useCrm()
   const [params, setParams] = useSearchParams()
   const visao = VISOES.find((v) => v.id === params.get('visao')) ?? VISOES[0]!
 
@@ -147,15 +158,20 @@ export function LeadsDoCrm() {
   const [prioridades, setPrioridades] = useState<string[]>([])
   const [vendedores, setVendedores] = useState<string[]>([])
   const [ordemEscolhida, setOrdemEscolhida] = useState<Ordem | null>(null)
-  const [pagina, setPagina] = useState(0)
+  // O que a pessoa abriu ou fechou à mão; o resto segue a regra de nascença.
+  const [mesesTrocados, setMesesTrocados] = useState<Record<string, boolean>>({})
+  const [mesesInteiros, setMesesInteiros] = useState<string[]>([])
 
   const ordem = ordemEscolhida ?? visao.ordem
   const comVendedor = escopo === 'equipe'
 
   const siglas = useMemo(() => [...new Set(visiveis.map((l) => l.maternidadeSigla ?? '—'))].sort(), [visiveis])
-  const nomesDeVendedor = useMemo(
-    () => [...new Set(visiveis.map((l) => l.vendedorNome ?? 'Sem vendedor'))].sort(),
-    [visiveis],
+  const opcoesDeVendedor = useMemo(
+    () => [
+      ...comercial.map((p) => ({ valor: p.id, rotulo: p.nome })),
+      ...(visiveis.some((l) => l.vendedorId === null) ? [{ valor: SEM_VENDEDOR, rotulo: 'Sem vendedor' }] : []),
+    ],
+    [comercial, visiveis],
   )
 
   // Os filtros valem para todas as visões; a contagem de cada visão já os leva
@@ -171,7 +187,7 @@ export function LeadsDoCrm() {
         (maternidades.length === 0 || maternidades.includes(l.maternidadeSigla ?? '—')) &&
         (origens.length === 0 || origens.includes(l.origem)) &&
         (prioridades.length === 0 || (l.prioridade !== null && prioridades.includes(l.prioridade))) &&
-        (!comVendedor || vendedores.length === 0 || vendedores.includes(l.vendedorNome ?? 'Sem vendedor')),
+        (!comVendedor || vendedores.length === 0 || vendedores.includes(l.vendedorId ?? SEM_VENDEDOR)),
     )
   }, [visiveis, busca, maternidades, origens, prioridades, vendedores, comVendedor])
 
@@ -188,13 +204,26 @@ export function LeadsDoCrm() {
     [filtrados, visao, ordem, hoje],
   )
 
-  const paginas = Math.max(1, Math.ceil(linhas.length / POR_PAGINA))
-  const atual = Math.min(pagina, paginas - 1)
-  const naPagina = linhas.slice(atual * POR_PAGINA, (atual + 1) * POR_PAGINA)
+  // O mês mais próximo em cima; nos encerrados (e com o prazo invertido), o mais recente.
+  const mesesDesc = ordem.direcao === 'desc' && (ordem.coluna === 'prazo' || ordem.coluna === 'encerrado')
+  const meses = useMemo(
+    () => agruparPorMes(visao.id === 'hoje' ? filaSemCombinados(linhas, hoje) : linhas, mesesDesc ? 'desc' : 'asc'),
+    [linhas, visao, hoje, mesesDesc],
+  )
+  const resumos = useMemo(() => resumosPorMes(filtrados), [filtrados])
+  const nascemAbertos = useMemo(() => mesesQueNascemAbertos(meses, hoje), [meses, hoje])
+  // Quem busca ou filtra quer ver o que achou, e não meses fechados com um número.
+  const procurando =
+    busca.trim() !== '' || maternidades.length + origens.length + prioridades.length + vendedores.length > 0
+  const mesAberto = (mes: string) => mesesTrocados[mes] ?? (procurando || nascemAbertos.has(mes))
+  const alternarMes = (mes: string) => setMesesTrocados((antes) => ({ ...antes, [mes]: !mesAberto(mes) }))
+  const doMes = (mes: string, leads: Lead[]) => (mesesInteiros.includes(mes) ? leads : leads.slice(0, LEADS_POR_MES))
+  const mostrarInteiro = (mes: string) => setMesesInteiros((antes) => [...antes, mes])
 
   function trocarVisao(id: Visao) {
     setOrdemEscolhida(null)
-    setPagina(0)
+    setMesesTrocados({})
+    setMesesInteiros([])
     setParams(
       (antes) => {
         const p = new URLSearchParams(antes)
@@ -207,7 +236,6 @@ export function LeadsDoCrm() {
   }
 
   function ordenarPor(coluna: Coluna) {
-    setPagina(0)
     setOrdemEscolhida(
       ordem.coluna === coluna
         ? { coluna, direcao: ordem.direcao === 'asc' ? 'desc' : 'asc' }
@@ -215,10 +243,13 @@ export function LeadsDoCrm() {
     )
   }
 
-  const mudarFiltro = (f: (v: string[]) => void) => (v: string[]) => {
-    f(v)
-    setPagina(0)
-  }
+  // Filtro ou busca nova: o que foi aberto e fechado à mão valia para a lista de antes.
+  const mudarFiltro =
+    <T,>(f: (v: T) => void) =>
+    (v: T) => {
+      f(v)
+      setMesesTrocados({})
+    }
 
   return (
     <div className="mx-auto w-full max-w-[90rem] px-4 py-6 md:px-8 md:py-8">
@@ -228,7 +259,7 @@ export function LeadsDoCrm() {
           <p className="mt-1 text-sm text-muted-foreground">
             {visiveis.length} {visiveis.length === 1 ? 'lead' : 'leads'} {escopo === 'meus' ? 'na sua carteira' : 'da equipe'}
             {' · '}
-            {visiveis.filter(estaAberto).length} abertos
+            {visiveis.filter(estaAberto).length} abertos{' · separados pelo mês da DPP'}
           </p>
         </div>
       </header>
@@ -271,10 +302,7 @@ export function LeadsDoCrm() {
       <div className="mt-4">
         <FiltrosDeBusca
           busca={busca}
-          onBuscar={(t) => {
-            setBusca(t)
-            setPagina(0)
-          }}
+          onBuscar={mudarFiltro(setBusca)}
           placeholder="Buscar por mãe, bebê ou telefone"
           rotuloDaBusca="Buscar lead"
           grupos={[
@@ -299,12 +327,12 @@ export function LeadsDoCrm() {
               marcados: prioridades,
               onMudar: mudarFiltro(setPrioridades),
             },
-            ...(comVendedor
+            ...(comVendedor && opcoesDeVendedor.length > 0
               ? [
                   {
                     id: 'vendedor',
                     titulo: 'Vendedor',
-                    opcoes: nomesDeVendedor.map((n) => ({ valor: n, rotulo: n })),
+                    opcoes: opcoesDeVendedor,
                     marcados: vendedores,
                     onMudar: mudarFiltro(setVendedores),
                   },
@@ -322,6 +350,9 @@ export function LeadsDoCrm() {
           hoje={hoje}
           mostrarVendedor={comVendedor}
           leadAberto={leadAberto}
+          resumos={resumos}
+          mesAberto={mesAberto}
+          onAlternarMes={alternarMes}
           onAbrir={(id) => abrirLead(id)}
           onContato={(l) => registrarContato(l)}
         />
@@ -335,19 +366,48 @@ export function LeadsDoCrm() {
       ) : (
         <>
           {/* O CELULAR: a lista de cartões. */}
-          <ul className="mt-4 divide-y divide-border overflow-hidden rounded-painel border border-border bg-card md:hidden">
-            {naPagina.map((l) => (
-              <LinhaDoLead
-                key={l.id}
-                lead={l}
-                hoje={hoje}
-                mostrarVendedor={comVendedor}
-                selecionado={leadAberto === l.id}
-                onAbrir={() => abrirLead(l.id)}
-                onContato={() => registrarContato(l)}
-              />
-            ))}
-          </ul>
+          <div className="mt-4 space-y-3 md:hidden">
+            {meses.map((m) => {
+              const aberto = mesAberto(m.mes)
+              const mostrados = doMes(m.mes, m.leads)
+              return (
+                <section key={m.mes} className="overflow-hidden rounded-painel border border-border bg-card">
+                  <h2>
+                    <CabecaDoMes
+                      mes={m.mes}
+                      leads={m.leads}
+                      resumo={resumos.get(m.mes)}
+                      aberto={aberto}
+                      onAlternar={() => alternarMes(m.mes)}
+                    />
+                  </h2>
+                  {aberto && (
+                    <ul className="divide-y divide-border border-t border-border">
+                      {mostrados.map((l) => (
+                        <LinhaDoLead
+                          key={l.id}
+                          lead={l}
+                          hoje={hoje}
+                          mostrarVendedor={comVendedor}
+                          selecionado={leadAberto === l.id}
+                          onAbrir={() => abrirLead(l.id)}
+                          onContato={() => registrarContato(l)}
+                        />
+                      ))}
+                      {mostrados.length < m.leads.length && (
+                        <li>
+                          <MostrarOResto
+                            faltam={m.leads.length - mostrados.length}
+                            onMostrar={() => mostrarInteiro(m.mes)}
+                          />
+                        </li>
+                      )}
+                    </ul>
+                  )}
+                </section>
+              )
+            })}
+          </div>
 
           {/* O COMPUTADOR: a tabela. */}
           <div className="mt-4 hidden overflow-hidden rounded-painel border border-border bg-card shadow-cartao md:block">
@@ -385,44 +445,54 @@ export function LeadsDoCrm() {
                     </th>
                   </tr>
                 </thead>
-                <tbody>
-                  {naPagina.map((l) => (
-                    <LinhaDaTabela
-                      key={l.id}
-                      lead={l}
-                      hoje={hoje}
-                      comVendedor={comVendedor}
-                      selecionada={leadAberto === l.id}
-                      onAbrir={() => abrirLead(l.id)}
-                      onContato={() => registrarContato(l)}
-                    />
-                  ))}
-                </tbody>
+                {meses.map((m) => {
+                  const aberto = mesAberto(m.mes)
+                  const mostrados = doMes(m.mes, m.leads)
+                  return (
+                    <Fragment key={m.mes}>
+                      <tbody className="border-b border-border last:border-b-0">
+                        <tr>
+                          <th colSpan={COLUNAS} scope="rowgroup" className="p-0">
+                            <CabecaDoMes
+                              mes={m.mes}
+                              leads={m.leads}
+                              resumo={resumos.get(m.mes)}
+                              aberto={aberto}
+                              onAlternar={() => alternarMes(m.mes)}
+                            />
+                          </th>
+                        </tr>
+                      </tbody>
+                      {aberto && (
+                        <tbody className="border-b border-border last:border-b-0">
+                          {mostrados.map((l) => (
+                            <LinhaDaTabela
+                              key={l.id}
+                              lead={l}
+                              hoje={hoje}
+                              comVendedor={comVendedor}
+                              selecionada={leadAberto === l.id}
+                              onAbrir={() => abrirLead(l.id)}
+                              onContato={() => registrarContato(l)}
+                            />
+                          ))}
+                          {mostrados.length < m.leads.length && (
+                            <tr>
+                              <td colSpan={COLUNAS} className="p-0">
+                                <MostrarOResto
+                                  faltam={m.leads.length - mostrados.length}
+                                  onMostrar={() => mostrarInteiro(m.mes)}
+                                />
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      )}
+                    </Fragment>
+                  )
+                })}
               </table>
             </div>
-          </div>
-
-          <div className="mt-3 flex items-center justify-between gap-3 text-sm text-muted-foreground">
-            <span className="tabular-nums">
-              {atual * POR_PAGINA + 1}–{Math.min(linhas.length, (atual + 1) * POR_PAGINA)} de {linhas.length}
-            </span>
-            {paginas > 1 && (
-              <div className="flex items-center gap-1">
-                <BotaoDePagina rotulo="Página anterior" desabilitado={atual === 0} onClick={() => setPagina(atual - 1)}>
-                  <Chevron className="size-4 rotate-90" />
-                </BotaoDePagina>
-                <span className="min-w-[4.5ch] text-center font-semibold tabular-nums" aria-live="polite">
-                  {atual + 1}/{paginas}
-                </span>
-                <BotaoDePagina
-                  rotulo="Próxima página"
-                  desabilitado={atual >= paginas - 1}
-                  onClick={() => setPagina(atual + 1)}
-                >
-                  <Chevron className="size-4 -rotate-90" />
-                </BotaoDePagina>
-              </div>
-            )}
           </div>
         </>
       )}
@@ -571,29 +641,5 @@ function LinhaDaTabela({
         )}
       </td>
     </tr>
-  )
-}
-
-function BotaoDePagina({
-  rotulo,
-  desabilitado,
-  onClick,
-  children,
-}: {
-  rotulo: string
-  desabilitado: boolean
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={rotulo}
-      disabled={desabilitado}
-      onClick={onClick}
-      className="grid size-9 place-items-center rounded-full border border-border bg-card text-foreground hover:bg-muted disabled:opacity-40"
-    >
-      {children}
-    </button>
   )
 }

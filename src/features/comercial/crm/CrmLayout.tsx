@@ -4,7 +4,7 @@ import clsx from 'clsx'
 import { Gaveta } from '@/components/ui/Gaveta'
 import { hojeNoFuso } from '@/lib/formato'
 import { useAuth } from '@/features/auth/contexto'
-import { useLeads, usePessoasDoComercial } from '../api/useLeads'
+import { doComercial, useLeads, usePessoasDoComercial, useVendedoresDasMaternidades } from '../api/useLeads'
 import { DialogoContato } from '../components/DialogosDoLead'
 import { DialogoLead } from '../components/DialogoLead'
 import { PainelDoLead } from '../components/PainelDoLead'
@@ -64,6 +64,7 @@ export function CrmLayout() {
   const { pathname } = useLocation()
   const { data: leads = [], isPending, isError, error } = useLeads()
   const { data: pessoas = [] } = usePessoasDoComercial()
+  const { data: vendedoresDasMaternidades = [] } = useVendedoresDasMaternidades()
 
   const [escopoEscolhido, setEscopoEscolhido] = useState<Escopo | null>(() => {
     const v = ler(CHAVE_ESCOPO)
@@ -158,6 +159,7 @@ export function CrmLayout() {
     escopo,
     hoje,
     pessoas,
+    comercial: doComercial(pessoas, vendedoresDasMaternidades),
     leadAberto,
     abrirLead,
     registrarContato: (l, resultado) => setContato({ id: l.id, ...(resultado ? { resultado } : {}) }),

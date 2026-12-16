@@ -41,7 +41,7 @@ export function InicioDoCrm() {
   const { pessoa } = useAuth()
   const telas = useTelas()
   const gestao = telas.has('equipe')
-  const { leads, pessoas, hoje, carregando, erro } = useCrm()
+  const { leads, pessoas, comercial, hoje, carregando, erro } = useCrm()
   const metas = useMetas()
 
   const [escolhido, setEscolhido] = useState<string>(TODOS)
@@ -49,6 +49,9 @@ export function InicioDoCrm() {
 
   const vendedores = useMemo(() => pessoas.filter((p) => p.podeReceber), [pessoas])
   const alguemFazRepescagem = pessoas.some((p) => p.fazRepescagem)
+  // O filtro traz só o comercial (16/12/2026) — e quem foi escolhido pelo ranking,
+  // para o botão não dizer "Todos" com a tela numa pessoa só.
+  const noFiltro = vendedores.filter((p) => p.id === escolhido || comercial.some((c) => c.id === p.id))
 
   // A carteira de quem está em foco — a mesma regra do "Meus" das listas.
   const carteira = useMemo(() => {
@@ -85,7 +88,7 @@ export function InicioDoCrm() {
             variante="pilula"
             alinhamento="direita"
             buscavel
-            itens={[{ id: TODOS, rotulo: 'Todos os vendedores' }, ...vendedores.map((p) => ({ id: p.id, rotulo: p.nome }))]}
+            itens={[{ id: TODOS, rotulo: 'Todos os vendedores' }, ...noFiltro.map((p) => ({ id: p.id, rotulo: p.nome }))]}
             selecionado={escolhido}
             onEscolher={(i) => setEscolhido(i.id)}
           />
