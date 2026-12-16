@@ -28,7 +28,7 @@ export function useVendaDoCaso(casoId: string | null, habilitado = true) {
         supabase
           .from('vendas_do_caso')
           .select(
-            'id, item, descricao, valor, forma_pagamento, parcelas, valor_parcela, created_at, registrado:pessoas!vendas_do_caso_registrado_por_fkey(nome)',
+            'id, item, descricao, valor, forma_pagamento, parcelas, valor_parcela, created_at, vendido_por, registrado:pessoas!vendas_do_caso_registrado_por_fkey(nome), vendido:pessoas!vendas_do_caso_vendido_por_fkey(nome)',
           )
           .eq('caso_id', casoId ?? '')
           .order('created_at', { ascending: true })
@@ -46,6 +46,8 @@ export function useVendaDoCaso(casoId: string | null, habilitado = true) {
         parcelas: v.parcelas,
         valorParcela: v.valor_parcela === null ? null : Number(v.valor_parcela),
         registradoPorNome: v.registrado?.nome ?? null,
+        vendidoPorId: v.vendido_por,
+        vendidoPorNome: v.vendido?.nome ?? null,
         registradoEm: v.created_at,
       }))
       return {
@@ -90,6 +92,8 @@ export async function salvarVendaDoCaso(
       ...(n.valorParcela !== null && n.parcelas !== null
         ? { p_parcelas: n.parcelas, p_valor_parcela: n.valorParcela }
         : {}),
+      // A gestão lançando no nome de quem vendeu (16/12/2026).
+      ...(mudanca.vendidoPor ? { p_vendido_por: mudanca.vendidoPor } : {}),
     })
     if (error) throw falhou(error)
   }

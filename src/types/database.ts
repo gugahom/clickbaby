@@ -1841,6 +1841,7 @@ export type Database = {
           updated_at: string
           valor: number
           valor_parcela: number | null
+          vendido_por: string
         }
         Insert: {
           caso_id: string
@@ -1856,6 +1857,7 @@ export type Database = {
           updated_at?: string
           valor: number
           valor_parcela?: number | null
+          vendido_por: string
         }
         Update: {
           caso_id?: string
@@ -1871,6 +1873,7 @@ export type Database = {
           updated_at?: string
           valor?: number
           valor_parcela?: number | null
+          vendido_por?: string
         }
         Relationships: [
           {
@@ -1911,6 +1914,13 @@ export type Database = {
           {
             foreignKeyName: "vendas_do_caso_registrado_por_fkey"
             columns: ["registrado_por"]
+            isOneToOne: false
+            referencedRelation: "pessoas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendas_do_caso_vendido_por_fkey"
+            columns: ["vendido_por"]
             isOneToOne: false
             referencedRelation: "pessoas"
             referencedColumns: ["id"]
@@ -3048,6 +3058,7 @@ export type Database = {
           p_parcelas?: number
           p_valor: number
           p_valor_parcela?: number
+          p_vendido_por?: string
         }
         Returns: string
       }
