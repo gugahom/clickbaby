@@ -55,6 +55,9 @@ export interface LinhaDeVenda {
   /** Com ele, "até `parcelas`x de tanto no cartão" (27/10/2026). */
   valorParcela: number | null
   registradoPorNome: string | null
+  /** Quem VENDEU (16/12/2026): é a quem o desempenho do comercial credita. */
+  vendidoPorId: string
+  vendidoPorNome: string | null
   registradoEm: string
 }
 
@@ -92,6 +95,12 @@ export interface EstadoDaVenda {
   removidas: string[]
   novas: LinhaNova[]
   rascunho: Rascunho
+  /**
+   * Quem vendeu as linhas novas (16/12/2026): nulo = quem está lançando. Só a
+   * gestão escolhe outra pessoa — o gestor que cria casos à mão não pode ficar
+   * com as vendas do time no nome dele.
+   */
+  vendidoPor: string | null
 }
 
 export const RASCUNHO_VAZIO: Rascunho = {
@@ -108,11 +117,14 @@ export const VENDA_INTOCADA: EstadoDaVenda = {
   removidas: [],
   novas: [],
   rascunho: RASCUNHO_VAZIO,
+  vendidoPor: null,
 }
 
 export interface MudancaDaVenda {
   /** Ausente = o contrato não mudou; vazio = tirar. */
   contrato?: string
+  /** Ausente = as linhas novas são de quem lança. */
+  vendidoPor?: string
   removidas: string[]
   novas: { item: ItemDeVenda; valor: number; descricao: string | null; parcelas: number | null; valorParcela: number | null }[]
 }
@@ -220,6 +232,7 @@ export function mudancaDaVenda(
     falta: null,
     mudanca: {
       ...(contrato !== null && contrato !== (contratoAtual ?? '') ? { contrato } : {}),
+      ...(estado.vendidoPor ? { vendidoPor: estado.vendidoPor } : {}),
       removidas: estado.removidas,
       novas: novas.map((n) => ({
         item: n.item,

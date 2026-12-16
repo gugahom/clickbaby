@@ -442,6 +442,8 @@ export function useFecharLead() {
           // A condição do cartão: as duas juntas, ou nenhuma.
           parcelas: v.valorParcela !== null ? v.parcelas : null,
           valor_parcela: v.valorParcela,
+          // Quem vendeu: a gestão pode fechar no nome do vendedor (16/12/2026).
+          vendido_por: n.venda.vendidoPor ?? null,
         })),
         p_contrato: n.venda.contrato ?? '',
         p_click_home: n.clickHome,

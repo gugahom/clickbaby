@@ -1,4 +1,7 @@
 import type { KeyboardEvent } from 'react'
+import { useAuth } from '@/features/auth/contexto'
+import { useTelas } from '@/features/auth/telas'
+import { usePessoasDoComercial } from '@/features/comercial/api/useLeads'
 import { Botao } from '@/components/ui/Botao'
 import { BotaoIcone } from '@/components/ui/BotaoIcone'
 import { CampoTexto } from '@/components/ui/CampoTexto'
@@ -75,6 +78,18 @@ export function EditorDaVenda({
   const problema = problemaDoRascunho(efetivo)
   const quantas = existentes.length + estado.novas.length
 
+  // QUEM VENDEU (16/12/2026, pedido do gestor): a gestão — quem tem a tela
+  // Equipe, a mesma do Início geral do CRM e das metas — lança no nome de quem
+  // vende, para o ranking, a semana e a meta contarem para a pessoa certa. A
+  // lista é a do ranking: ativa, com conta e com a tela Comercial. O banco
+  // confere as duas coisas (`registrar_venda_do_caso`).
+  const { pessoa } = useAuth()
+  const gestao = useTelas().has('equipe')
+  const { data: pessoas = [] } = usePessoasDoComercial()
+  const vendedores = gestao ? pessoas.filter((p) => p.podeReceber && p.id !== pessoa?.id) : []
+  const EU = 'eu'
+  const vendedorEscolhido = vendedores.find((p) => p.id === estado.vendidoPor)
+
   const mudarRascunho = (parcial: Partial<typeof r>) => onMudar({ ...estado, rascunho: { ...r, ...parcial } })
 
   function adicionar() {
@@ -115,6 +130,32 @@ export function EditorDaVenda({
         {quantas > 0 && <span className="text-sm font-extrabold tabular-nums">{formatarMoeda(total)}</span>}
       </div>
 
+      {vendedores.length > 0 && (
+        <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
+          <div className="w-full sm:w-64">
+            <span className="text-xs font-medium text-muted-foreground">Vendido por</span>
+            <div className="mt-1">
+              <Dropdown
+                larguraCheia
+                buscavel
+                rotulo="Quem vendeu"
+                selecionado={estado.vendidoPor ?? EU}
+                onEscolher={(item) => onMudar({ ...estado, vendidoPor: item.id === EU ? null : item.id })}
+                itens={[
+                  { id: EU, rotulo: pessoa ? `${pessoa.nome} (eu)` : 'Eu' },
+                  ...vendedores.map((p) => ({ id: p.id, rotulo: p.nome })),
+                ]}
+              />
+            </div>
+          </div>
+          {vendedorEscolhido && (
+            <p className="pb-3 text-xs font-semibold text-marca">
+              As vendas novas contam para {vendedorEscolhido.nome} no ranking e na meta.
+            </p>
+          )}
+        </div>
+      )}
+
       {carregando && <p className="text-xs text-muted-foreground">Carregando a venda…</p>}
 
       {quantas > 0 && (
@@ -126,6 +167,7 @@ export function EditorDaVenda({
               valor={l.valor}
               sufixo={sufixoDoValor(l)}
               alternativa={alternativaNoCartao(l)}
+              vendedor={gestao ? l.vendidoPorNome : null}
               onTirar={() => onMudar({ ...estado, removidas: [...estado.removidas, l.id] })}
             />
           ))}
@@ -136,6 +178,7 @@ export function EditorDaVenda({
               valor={l.valor}
               sufixo={sufixoDoValor({ forma: null, ...l })}
               alternativa={alternativaNoCartao({ forma: null, ...l })}
+              vendedor={vendedorEscolhido?.nome ?? null}
               nova
               onTirar={() => onMudar({ ...estado, novas: estado.novas.filter((n) => n.chave !== l.chave) })}
             />
@@ -262,9 +305,12 @@ function Linha({
   valor,
   sufixo,
   alternativa,
+  vendedor,
   nova,
   onTirar,
 }: {
+  /** Quem vendeu — só a gestão vê, e só quando ela escolhe ou lê o vendedor. */
+  vendedor?: string | null
   rotulo: string
   valor: number
   /** "no Pix" — ou como a linha de 26/10 foi paga. */
@@ -284,6 +330,7 @@ function Linha({
           {nova && <span className="ml-1.5 text-xs font-normal text-muted-foreground">nova</span>}
         </span>
         {alternativa && <span className="block text-xs text-muted-foreground">{alternativa}</span>}
+        {vendedor && <span className="block text-xs break-words text-muted-foreground">vendido por {vendedor}</span>}
       </span>
       <span className="flex-shrink-0 text-right tabular-nums">
         {formatarMoeda(valor)}
