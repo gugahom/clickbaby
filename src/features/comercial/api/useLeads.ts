@@ -101,6 +101,7 @@ export interface PessoaDoComercial {
   /** Ativa e com a tela Comercial — o mesmo teste de `pode_receber_lead`. */
   podeReceber: boolean
   fazRepescagem: boolean
+  papel: string
 }
 
 /** As pessoas ativas, com quem pode receber lead e quem faz a repescagem. */
@@ -119,6 +120,7 @@ export function usePessoasDoComercial() {
         nome: p.nome,
         podeReceber: p.auth_user_id !== null && telasEfetivas(p.telas, p.papel_sistema).includes('comercial'),
         fazRepescagem: p.faz_repescagem,
+        papel: p.papel_sistema,
       }))
     },
     staleTime: 5 * 60_000,
@@ -128,6 +130,18 @@ export function usePessoasDoComercial() {
 export interface VendedorDaMaternidade {
   maternidadeId: string
   pessoaId: string
+}
+
+/**
+ * QUEM É DO COMERCIAL, para os filtros (16/12/2026, pedido do gestor: "apenas
+ * as pessoas do comercial"). Ter a tela não basta: a gestão a tem por padrão, e
+ * os nomes dela enchiam a lista sem ninguém ali vender. Entra quem tem a tela e
+ * não é da gestão — e, da gestão, só quem atende uma maternidade ou faz a
+ * repescagem, que é quem tem carteira.
+ */
+export function doComercial(pessoas: PessoaDoComercial[], vendedores: VendedorDaMaternidade[]): PessoaDoComercial[] {
+  const atende = new Set(vendedores.map((v) => v.pessoaId))
+  return pessoas.filter((p) => p.podeReceber && (p.papel !== 'gestao' || p.fazRepescagem || atende.has(p.id)))
 }
 
 export function useVendedoresDasMaternidades() {
