@@ -2510,6 +2510,12 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
     observação abrem por caixa, e Enter salva. O vendedor é SEMPRE o da maternidade (Distribuição) — a
     tela diz para quem vai e não pergunta; trocar é "Passar". Detalhe da origem e interesse no New Born
     ficaram só no Editar.
+  * **UM TELEFONE, UM LEAD, NA TELA** (17/12/2026, pedido do gestor: "se for o mesmo telefone, já
+    avisar: lead já cadastrado"). Ao digitar o telefone, `leadComTelefone` (`lib/telefone.ts`) procura
+    entre TODOS os leads, e o formulário trava o salvar com o nome, quem está com ele e "Ver a ficha". O
+    banco só impede dois ABERTOS (`criar_lead` devolve o existente); a tela é mais estrita e pega também
+    o perdido (reabre-se pela ficha) e o que FECHOU — este com a caixa "É outra gestação", porque lead
+    que virou caso não se reabre. No Editar, só vale quando o número muda.
   * **A LISTA SE DIVIDE PELO MÊS DA DPP** (`lib/meses.ts`), como as abas da planilha, e não pelo da
     entrada: os importados entraram todos no mesmo dia. Cada mês abre e fecha e traz o placar (abertos,
     fecharam com a conversão, perdidos). Nascem abertos o mês de agora e os que têm urgente. Em "Para

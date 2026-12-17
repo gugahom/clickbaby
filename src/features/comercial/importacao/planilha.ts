@@ -1,4 +1,5 @@
 import type { MotivoPerda, OrigemLead, SituacaoLead } from '../lib/leads'
+import { normalizarTelefone } from '../lib/telefone'
 
 /**
  * A PLANILHA "PAINEL DE VENDAS", LIDA PELA TELA (01/12/2026, fase A3).
@@ -249,16 +250,6 @@ export function lerArquivo(arquivo: string, texto: string, anoDeHoje: number): A
 // ---------------------------------------------------------------------------
 // Telefone e DPP
 // ---------------------------------------------------------------------------
-
-/** O espelho EXATO de `normalizar_telefone` (migration 20261201055733). */
-export function normalizarTelefone(texto: string): string | null {
-  let d = texto.replace(/\D/g, '')
-  if (d.startsWith('55') && (d.length === 12 || d.length === 13)) d = d.slice(2)
-  if (d.length !== 10 && d.length !== 11) return null
-  const terceiro = d[2] ?? ''
-  if (d.length === 10 && terceiro >= '6' && terceiro <= '9') d = `${d.slice(0, 2)}9${d.slice(2)}`
-  return `+55${d}`
-}
 
 function diaValido(ano: number, mes: number, dia: number): boolean {
   const d = new Date(Date.UTC(ano, mes - 1, dia))
