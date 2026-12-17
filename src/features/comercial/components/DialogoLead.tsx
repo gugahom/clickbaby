@@ -4,6 +4,7 @@ import { Dialogo } from '@/components/ui/Dialogo'
 import { Dropdown } from '@/components/ui/Dropdown'
 import { hojeNoFuso } from '@/lib/formato'
 import { useCadastros } from '@/features/quadro/api/useCadastros'
+import { useCrm } from '../crm/contexto'
 import {
   useCriarLead,
   useEditarLead,
@@ -11,7 +12,17 @@ import {
   useVendedoresDasMaternidades,
   type DadosDoLead,
 } from '../api/useLeads'
-import { ROTULO_ORIGEM, diaCurto, diasEntre, somarDias, type Lead, type OrigemLead } from '../lib/leads'
+import {
+  ROTULO_ORIGEM,
+  diaCurto,
+  diasEntre,
+  estaAberto,
+  nomeDoLead,
+  somarDias,
+  type Lead,
+  type OrigemLead,
+} from '../lib/leads'
+import { leadComTelefone, normalizarTelefone } from '../lib/telefone'
 import { CampoNota, Escolhas } from './Escolhas'
 
 /**
@@ -26,6 +37,11 @@ import { CampoNota, Escolhas } from './Escolhas'
  * O VENDEDOR É O DA MATERNIDADE, sempre (o cadastro "quem atende cada
  * maternidade", em Distribuição): a tela diz para quem o lead vai e não
  * pergunta. Trocar de mão é "Passar", na ficha, que deixa registro.
+ *
+ * UM TELEFONE, UM LEAD (17/12/2026, pedido do gestor): telefone que já está no
+ * CRM avisa na hora e TRAVA o salvar — aberto, perdido ou fechado. A única
+ * saída é para o lead que FECHOU: a família pode voltar em outra gestação, e
+ * esse lead não se reabre. Aí uma caixa libera o cadastro.
  *
  * "Monte seu pacote" fica fora da lista: é a origem da página pública da fase
  * G, que nenhuma pessoa digita.
@@ -43,6 +59,7 @@ export function DialogoLead({
   onCriado?: (id: string, jaExistia: boolean) => void
 }) {
   const hoje = hojeNoFuso()
+  const { leads, abrirLead } = useCrm()
   const editando = lead !== undefined
   const { data: cadastros } = useCadastros(true)
   const { data: pessoas = [] } = usePessoasDoComercial()
@@ -63,6 +80,8 @@ export function DialogoLead({
   })
   const [comBebe, setComBebe] = useState(Boolean(lead?.bebeNome))
   const [comObservacao, setComObservacao] = useState(Boolean(lead?.observacao))
+  /** O telefone para o qual a pessoa confirmou "outra gestação": mudou o número, a confirmação cai. */
+  const [outraGestacao, setOutraGestacao] = useState<string | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const mudar = (parcial: Partial<DadosDoLead>) => setD((antes) => ({ ...antes, ...parcial }))
 
@@ -74,7 +93,13 @@ export function DialogoLead({
   const diasAtePrazo = prazo ? diasEntre(hoje, prazo) : null
 
   const ocupado = criar.isPending || editar.isPending
-  const podeSalvar = d.maeNome.trim() !== '' && d.telefone.replace(/\D/g, '').length >= 10
+  const telefone = normalizarTelefone(d.telefone)
+  // Ao editar, só quando o número MUDA: senão o segundo lead de uma família que
+  // voltou nunca mais se editaria.
+  const repetido = lead && telefone === lead.telefone ? null : leadComTelefone(leads, d.telefone, lead?.id)
+  const liberado = repetido?.situacao === 'ganho' && outraGestacao === telefone
+  const podeSalvar =
+    d.maeNome.trim() !== '' && d.telefone.replace(/\D/g, '').length >= 10 && (!repetido || liberado)
 
   function salvar() {
     setErro(null)
@@ -137,14 +162,28 @@ export function DialogoLead({
             />
           )}
         </div>
-        <CampoTexto
-          rotulo="Telefone (WhatsApp, com DDD)"
-          valor={d.telefone}
-          aoMudar={(v) => mudar({ telefone: v })}
-          onKeyDown={enterSalva}
-          inputMode="tel"
-          autoComplete="off"
-        />
+        <div>
+          <CampoTexto
+            rotulo="Telefone (WhatsApp, com DDD)"
+            valor={d.telefone}
+            aoMudar={(v) => mudar({ telefone: v })}
+            onKeyDown={enterSalva}
+            inputMode="tel"
+            autoComplete="off"
+            aria-invalid={repetido !== null && !liberado}
+          />
+          {repetido && (
+            <LeadRepetido
+              existente={repetido}
+              liberado={liberado}
+              onLiberar={(v) => setOutraGestacao(v ? telefone : null)}
+              onVer={() => {
+                onFechar()
+                abrirLead(repetido.id)
+              }}
+            />
+          )}
+        </div>
         <label className="block">
           <span className="text-sm font-medium">
             DPP<span className="ml-1 text-xs text-muted-foreground">(data provável do parto)</span>
@@ -239,6 +278,49 @@ export function DialogoLead({
   )
 }
 
+/** "Lead já cadastrado": de quem é o telefone, em que pé está, e a porta para a ficha. */
+function LeadRepetido({
+  existente,
+  liberado,
+  onLiberar,
+  onVer,
+}: {
+  existente: Lead
+  liberado: boolean
+  onLiberar: (liberado: boolean) => void
+  onVer: () => void
+}) {
+  const fechou = existente.situacao === 'ganho'
+  return (
+    <div role="alert" className="mt-2 rounded-lg border border-atencao/40 bg-atencao/10 px-3 py-2.5 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="min-w-0 flex-1">
+          <p className="font-bold text-atencao-tinta">Lead já cadastrado</p>
+          <p className="break-words">
+            <strong className="font-semibold">{nomeDoLead(existente)}</strong>
+            {existente.vendedorNome ? ` · com ${existente.vendedorNome}` : ' · sem vendedor'}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onVer}
+          className="min-h-11 rounded-full border border-atencao/50 bg-card px-3.5 text-sm font-semibold hover:bg-atencao/10"
+        >
+          Ver a ficha
+        </button>
+      </div>
+      <p className="mt-1 text-xs text-muted-foreground">
+        {estaAberto(existente)
+          ? 'Este telefone já tem um lead em andamento. Continue por ele.'
+          : fechou
+            ? 'Esta família já fechou com a gente.'
+            : 'Este lead foi dado como perdido. Se a conversa voltou, reabra pela ficha.'}
+      </p>
+      {fechou && <Caixa rotulo="É outra gestação, cadastrar mesmo assim" marcada={liberado} onMudar={onLiberar} />}
+    </div>
+  )
+}
+
 /** Uma caixa de marcar sem moldura: abre um campo, e não compete com eles. */
 function Caixa({
   rotulo,
@@ -255,7 +337,7 @@ function Caixa({
         type="checkbox"
         checked={marcada}
         onChange={(e) => onMudar(e.target.checked)}
-        className="size-5 accent-marca"
+        className="size-5 flex-shrink-0 accent-marca"
       />
       <span className="text-sm font-medium">{rotulo}</span>
     </label>

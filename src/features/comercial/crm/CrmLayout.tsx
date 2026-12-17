@@ -282,7 +282,7 @@ export function CrmLayout() {
             setNovo(false)
             abrirLead(
               id,
-              jaExistia ? 'Este telefone já tinha um lead aberto: esta é a ficha dele, e nenhum lead novo foi criado.' : undefined,
+              jaExistia ? 'Lead já cadastrado: este telefone já tinha um lead aberto. Esta é a ficha dele, e nenhum lead novo foi criado.' : undefined,
             )
           }}
         />
