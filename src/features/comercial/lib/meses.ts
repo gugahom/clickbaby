@@ -1,4 +1,4 @@
-import { estaAberto, type Lead } from './leads'
+import { ehVencido, emTrabalho, type Lead } from './leads'
 
 /**
  * OS LEADS POR MÊS (16/12/2026, pedido do gestor: "viraram apenas uma lista
@@ -60,18 +60,20 @@ export function agruparPorMes(leads: Lead[], direcao: 'asc' | 'desc' = 'asc'): M
 export interface ResumoDoMes {
   total: number
   abertos: number
+  vencidos: number
   fecharam: number
   perdidos: number
 }
 
 /** O mês inteiro, qualquer que seja a visão aberta: quantos entraram, fecharam e se perderam. */
-export function resumosPorMes(leads: Lead[]): Map<string, ResumoDoMes> {
+export function resumosPorMes(leads: Lead[], hoje: string): Map<string, ResumoDoMes> {
   return new Map(
     agruparPorMes(leads).map(({ mes, leads: lista }) => [
       mes,
       {
         total: lista.length,
-        abertos: lista.filter(estaAberto).length,
+        abertos: lista.filter((l) => emTrabalho(l, hoje)).length,
+        vencidos: lista.filter((l) => ehVencido(l, hoje)).length,
         fecharam: lista.filter((l) => l.situacao === 'ganho').length,
         perdidos: lista.filter((l) => l.situacao === 'perdido').length,
       },

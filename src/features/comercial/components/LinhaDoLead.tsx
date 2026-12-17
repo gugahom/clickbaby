@@ -10,7 +10,7 @@ import {
   textoDoPrazo,
   type Lead,
 } from '../lib/leads'
-import { ContagemDoPrazo, PilulaLembrete, PilulaRetorno, PilulaSituacao } from './Pilulas'
+import { ContagemDoPrazo, DataProvavel, PilulaLembrete, PilulaRetorno, PilulaSituacao } from './Pilulas'
 
 /**
  * UMA FAMÍLIA NA FILA. Tocar no nome abre a ficha; os dois botões da direita
@@ -64,8 +64,9 @@ export function LinhaDoLead({
       >
         <ContagemDoPrazo lead={lead} />
         <span className="min-w-0 flex-1">
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate text-[15px] font-bold">{nomeDoLead(lead)}</span>
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="max-w-full truncate text-[15px] font-bold">{nomeDoLead(lead)}</span>
+            <DataProvavel lead={lead} hoje={hoje} />
             {lead.maternidadeSigla && (
               <span className="flex-shrink-0 rounded-md bg-muted px-1.5 py-px font-mono text-[11px] font-bold text-muted-foreground">
                 {lead.maternidadeSigla}

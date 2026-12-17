@@ -3,12 +3,13 @@ import clsx from 'clsx'
 import { iniciais } from '@/lib/iniciais'
 import { DialogoPerdido } from '../components/DialogosDoLead'
 import { DialogoFechou } from '../components/DialogoFechou'
-import { PilulaPrazo, PilulaRetorno } from '../components/Pilulas'
+import { DataProvavel, PilulaPrazo, PilulaRetorno } from '../components/Pilulas'
 import { useCrm } from '../crm/contexto'
 import {
   ROTULO_ORIGEM,
   contatoSoNaPlanilha,
   diaDoInstante,
+  ehVencido,
   estaAberto,
   haQuantoTempo,
   nomeDoLead,
@@ -70,12 +71,14 @@ export function FunilDoCrm() {
         const lista = visiveis.filter(
           (l) =>
             l.situacao === e.id &&
+            // O vencido sai do funil como sai da fila: ele espera em Leads → Vencidos.
+            !ehVencido(l, hoje) &&
             (!e.doMes || (l.encerradoEm !== null && diaDoInstante(l.encerradoEm).slice(0, 7) === mes)),
         )
         lista.sort(e.doMes ? (a, b) => (b.encerradoEm ?? '').localeCompare(a.encerradoEm ?? '') : peloProximoPasso)
         return { etapa: e, leads: lista }
       }),
-    [visiveis, mes],
+    [visiveis, hoje, mes],
   )
 
   const leadArrastado = arrastando ? visiveis.find((l) => l.id === arrastando) : undefined
@@ -225,15 +228,20 @@ function CartaoDoFunil({
               {ROTULO_ORIGEM[lead.origem]}
             </span>
           </span>
-          {aberto && <PilulaPrazo lead={lead} />}
+          {aberto && <DataProvavel lead={lead} hoje={hoje} soAData />}
         </span>
 
         {aberto && (
-          <span className="mt-2.5 flex items-center gap-2">
+          <span className="mt-2.5 flex flex-wrap items-center gap-2">
             {lead.proximoRetornoEm ? (
               <PilulaRetorno quando={lead.proximoRetornoEm} hoje={hoje} />
             ) : (
               <span className="text-xs font-semibold text-atencao-tinta">Sem próximo passo</span>
+            )}
+            {lead.fase === 'venda' && lead.dpp && (
+              <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                prazo <PilulaPrazo lead={lead} />
+              </span>
             )}
             {lead.fase === 'repescagem' && (
               <span className="rounded-full bg-acento-suave px-2 py-0.5 text-[10px] font-bold text-acento-forte">
