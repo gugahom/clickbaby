@@ -205,6 +205,15 @@ export function haQuantoTempo(iso: string, hoje: string): string {
   return `há ${dias} dias`
 }
 
+/** "em 10 dias", "hoje", "há 5 dias" — a distância da data provável do parto. */
+export function distanciaDaDpp(dpp: string, hoje: string): string {
+  const d = diasEntre(hoje, dpp)
+  if (d === 0) return 'hoje'
+  if (d === 1) return 'amanhã'
+  if (d > 1) return `em ${d} dias`
+  return d === -1 ? 'ontem' : `há ${-d} dias`
+}
+
 /** O prazo em palavras: "prazo em 4 dias", "prazo hoje", "prazo passou há 2 dias". */
 export function textoDoPrazo(lead: Lead): string | null {
   if (lead.diasParaPrazo === null) return null
@@ -214,6 +223,34 @@ export function textoDoPrazo(lead: Lead): string | null {
   if (d > 1) return `prazo em ${d} dias`
   if (d === -1) return 'prazo passou ontem'
   return `prazo passou há ${-d} dias`
+}
+
+// ---------------------------------------------------------------------------
+// O LEAD VENCIDO
+// ---------------------------------------------------------------------------
+
+/**
+ * QUINZE DIAS DEPOIS DA DPP O LEAD VENCE (17/12/2026, pedido do gestor): a fila
+ * de hoje contava gente cujo bebê já tinha nascido havia meses. Os quinze dias
+ * são a folga de um parto que atrasa — até lá a repescagem ainda chama.
+ *
+ * É UMA CONTA, e não um estado guardado: nada encerra o lead sozinho, ele só
+ * muda de lista (a visão "Vencidos"). Trocar a DPP o traz de volta.
+ */
+export const DIAS_ATE_VENCER = 15
+
+export function ehVencido(lead: Lead, hoje: string): boolean {
+  if (!estaAberto(lead) || !lead.dpp) return false
+  const limite = somarDias(lead.dpp, DIAS_ATE_VENCER)
+  if (hoje <= limite) return false
+  // Um retorno marcado para DEPOIS do limite é alguém decidindo continuar com a
+  // família: a promessa vale mais que a regra. O retorno antigo, esquecido, não.
+  return !(lead.proximoRetornoEm && diaDoInstante(lead.proximoRetornoEm) > limite)
+}
+
+/** Aberto e ainda no prazo de trabalhar — o que entra nas listas do dia a dia. */
+export function emTrabalho(lead: Lead, hoje: string): boolean {
+  return estaAberto(lead) && !ehVencido(lead, hoje)
 }
 
 // ---------------------------------------------------------------------------
@@ -242,7 +279,7 @@ export const GRUPOS_DO_HOJE: { id: GrupoDoHoje; titulo: string; ajuda: string }[
 ]
 
 export function grupoDoHoje(lead: Lead, hoje: string): GrupoDoHoje | null {
-  if (!estaAberto(lead)) return null
+  if (!emTrabalho(lead, hoje)) return null
   if (lead.proximoRetornoEm) {
     const dia = diaDoInstante(lead.proximoRetornoEm)
     if (dia < hoje) return 'atrasado'

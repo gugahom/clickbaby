@@ -1,9 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { IconeAdicionar, IconeLupa, IconeSetaDireita } from '@/components/ui/icones'
+import { hojeNoFuso } from '@/lib/formato'
 import { iniciais } from '@/lib/iniciais'
 import {
   ROTULO_SITUACAO,
+  emTrabalho,
   estaAberto,
   nomeDoLead,
   normalizarBusca,
@@ -60,8 +62,10 @@ export function PaletaDeComandos({
     const termo = normalizarBusca(texto)
     const digitos = texto.replace(/\D/g, '')
 
+    // Sem busca, os mais urgentes — sem os vencidos, que teriam o prazo mais antigo.
+    const hoje = hojeNoFuso()
     const daFamilia = (termo === ''
-      ? leads.filter(estaAberto).sort(porPrazo).slice(0, 5)
+      ? leads.filter((l) => emTrabalho(l, hoje)).sort(porPrazo).slice(0, 5)
       : leads
           .filter(
             (l) =>

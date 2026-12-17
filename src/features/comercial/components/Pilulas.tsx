@@ -5,7 +5,10 @@ import {
   ROTULO_PRIORIDADE,
   ROTULO_SITUACAO,
   dataHoraCurta,
+  diaCurto,
   diaDoInstante,
+  diasEntre,
+  distanciaDaDpp,
   textoDoLembrete,
   type Lead,
   type Prioridade,
@@ -24,6 +27,55 @@ const COR_PRIORIDADE: Record<Prioridade, string> = {
   acompanhar: 'bg-andamento/12 text-andamento-tinta ring-1 ring-andamento/30',
   normal: 'bg-muted text-foreground ring-1 ring-border',
   repescagem: 'bg-acento-suave text-acento-forte ring-1 ring-acento/40',
+}
+
+/**
+ * A DATA PROVÁVEL DO PARTO, ao lado do nome (17/12/2026, pedido do gestor: "é a
+ * nossa referência maior, tem que ter um destaque grande"). Sólida na cor da
+ * marca enquanto o parto vem pela frente; passada a data, muda de cor e diz há
+ * quantos dias — é quando a pergunta vira "já nasceu?".
+ */
+export function DataProvavel({
+  lead,
+  hoje,
+  grande = false,
+  soAData = false,
+}: {
+  lead: Pick<Lead, 'dpp'>
+  hoje: string
+  grande?: boolean
+  /** Onde a largura é curta, e a distância vai escrita ao lado ou só no título. */
+  soAData?: boolean
+}) {
+  const tamanho = grande ? 'px-3 py-1 text-[15px]' : 'px-2 py-0.5 text-[13px]'
+  if (!lead.dpp) {
+    return (
+      <span
+        className={clsx(
+          'inline-flex flex-shrink-0 items-center rounded-lg border border-dashed border-border font-bold whitespace-nowrap text-muted-foreground',
+          tamanho,
+        )}
+      >
+        Sem DPP
+      </span>
+    )
+  }
+  const faltam = diasEntre(hoje, lead.dpp)
+  const distancia = distanciaDaDpp(lead.dpp, hoje)
+  return (
+    <span
+      title={`Data provável do parto: ${diaCurto(lead.dpp)}/${lead.dpp.slice(0, 4)} — ${distancia}`}
+      className={clsx(
+        'inline-flex flex-shrink-0 items-baseline gap-1.5 rounded-lg font-extrabold whitespace-nowrap tabular-nums',
+        tamanho,
+        faltam < 0 ? 'bg-acento-suave text-acento-forte ring-1 ring-acento/40' : 'bg-marca text-white',
+      )}
+    >
+      <span className="text-[0.8em] font-bold opacity-85">DPP</span>
+      {diaCurto(lead.dpp)}
+      {!soAData && (grande || faltam <= 0) && <span className="text-[0.8em] font-bold opacity-85">{distancia}</span>}
+    </span>
+  )
 }
 
 /**

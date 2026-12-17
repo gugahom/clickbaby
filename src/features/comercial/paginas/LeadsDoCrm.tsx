@@ -7,13 +7,17 @@ import { iniciais } from '@/lib/iniciais'
 import { CabecaDoMes, LEADS_POR_MES, MostrarOResto } from '../components/CabecaDoMes'
 import { FilaDeHoje } from '../components/FilaDeHoje'
 import { LinhaDoLead } from '../components/LinhaDoLead'
-import { PilulaLembrete, PilulaPrazo, PilulaRetorno, PilulaSituacao } from '../components/Pilulas'
+import { DataProvavel, PilulaLembrete, PilulaPrazo, PilulaRetorno, PilulaSituacao } from '../components/Pilulas'
 import { useCrm } from '../crm/contexto'
 import {
+  DIAS_ATE_VENCER,
   ORDEM_PRIORIDADE,
   ROTULO_ORIGEM,
   ROTULO_PRIORIDADE,
   contatoSoNaPlanilha,
+  distanciaDaDpp,
+  ehVencido,
+  emTrabalho,
   estaAberto,
   filaSemCombinados,
   grupoDoHoje,
@@ -41,6 +45,7 @@ type Visao =
   | 'urgentes'
   | 'atencao'
   | 'repescagem'
+  | 'vencidos'
   | 'fechados'
   | 'perdidos'
   | 'todos'
@@ -59,37 +64,45 @@ const VISOES: { id: Visao; rotulo: string; filtro: (l: Lead, hoje: string) => bo
     filtro: (l, hoje) => grupoDoHoje(l, hoje) !== null,
     ordem: { coluna: 'prazo', direcao: 'asc' },
   },
-  { id: 'abertos', rotulo: 'Abertos', filtro: estaAberto, ordem: { coluna: 'prazo', direcao: 'asc' } },
+  { id: 'abertos', rotulo: 'Abertos', filtro: emTrabalho, ordem: { coluna: 'prazo', direcao: 'asc' } },
   {
     id: 'recorrentes',
     rotulo: 'Recorrentes',
-    filtro: (l) => estaAberto(l) && l.lembreteVencido,
+    filtro: (l, hoje) => emTrabalho(l, hoje) && l.lembreteVencido,
     ordem: { coluna: 'prazo', direcao: 'asc' },
   },
   {
     id: 'sem_passo',
     rotulo: 'Sem próximo passo',
     // O lembrete de 10 dias também é próximo passo (01/12/2026).
-    filtro: (l) => estaAberto(l) && !l.proximoRetornoEm && !l.proximoLembreteEm,
+    filtro: (l, hoje) => emTrabalho(l, hoje) && !l.proximoRetornoEm && !l.proximoLembreteEm,
     ordem: { coluna: 'prazo', direcao: 'asc' },
   },
   {
     id: 'urgentes',
     rotulo: 'Urgentes',
-    filtro: (l) => estaAberto(l) && l.prioridade === 'urgente',
+    filtro: (l, hoje) => emTrabalho(l, hoje) && l.prioridade === 'urgente',
     ordem: { coluna: 'prazo', direcao: 'asc' },
   },
   {
     id: 'atencao',
     rotulo: 'Atenção',
-    filtro: (l) => estaAberto(l) && l.prioridade === 'atencao',
+    filtro: (l, hoje) => emTrabalho(l, hoje) && l.prioridade === 'atencao',
     ordem: { coluna: 'prazo', direcao: 'asc' },
   },
   {
     id: 'repescagem',
     rotulo: 'Repescagem',
-    filtro: (l) => estaAberto(l) && l.fase === 'repescagem',
+    filtro: (l, hoje) => emTrabalho(l, hoje) && l.fase === 'repescagem',
     ordem: { coluna: 'prazo', direcao: 'asc' },
+  },
+  {
+    // Passou de 15 dias da DPP (17/12/2026): fora da fila e das outras visões de
+    // trabalho, à mão para conferir e encerrar. O que venceu por último em cima.
+    id: 'vencidos',
+    rotulo: 'Vencidos',
+    filtro: ehVencido,
+    ordem: { coluna: 'prazo', direcao: 'desc' },
   },
   {
     id: 'fechados',
@@ -164,6 +177,7 @@ export function LeadsDoCrm() {
 
   const ordem = ordemEscolhida ?? visao.ordem
   const comVendedor = escopo === 'equipe'
+  const vencidos = visiveis.filter((l) => ehVencido(l, hoje)).length
 
   const siglas = useMemo(() => [...new Set(visiveis.map((l) => l.maternidadeSigla ?? '—'))].sort(), [visiveis])
   const opcoesDeVendedor = useMemo(
@@ -210,7 +224,7 @@ export function LeadsDoCrm() {
     () => agruparPorMes(visao.id === 'hoje' ? filaSemCombinados(linhas, hoje) : linhas, mesesDesc ? 'desc' : 'asc'),
     [linhas, visao, hoje, mesesDesc],
   )
-  const resumos = useMemo(() => resumosPorMes(filtrados), [filtrados])
+  const resumos = useMemo(() => resumosPorMes(filtrados, hoje), [filtrados, hoje])
   const nascemAbertos = useMemo(() => mesesQueNascemAbertos(meses, hoje), [meses, hoje])
   // Quem busca ou filtra quer ver o que achou, e não meses fechados com um número.
   const procurando =
@@ -259,14 +273,16 @@ export function LeadsDoCrm() {
           <p className="mt-1 text-sm text-muted-foreground">
             {visiveis.length} {visiveis.length === 1 ? 'lead' : 'leads'} {escopo === 'meus' ? 'na sua carteira' : 'da equipe'}
             {' · '}
-            {visiveis.filter(estaAberto).length} abertos{' · separados pelo mês da DPP'}
+            {visiveis.filter((l) => emTrabalho(l, hoje)).length} abertos
+            {vencidos > 0 && ` · ${vencidos} ${vencidos === 1 ? 'vencido' : 'vencidos'}`}
+            {' · separados pelo mês da DPP'}
           </p>
         </div>
       </header>
 
       {/* As visões, como abas com contagem. Rolam de lado no celular. */}
       <div className="-mx-4 mt-5 overflow-x-auto px-4 md:mx-0 md:px-0">
-        <div role="tablist" aria-label="Visões dos leads" className="flex min-w-max gap-1 border-b border-border">
+        <div role="tablist" aria-label="Visões dos leads" className="flex min-w-max border-b border-border">
           {VISOES.map((v) => {
             const n = filtrados.filter((l) => v.filtro(l, hoje)).length
             const ativa = v.id === visao.id
@@ -278,7 +294,7 @@ export function LeadsDoCrm() {
                 aria-selected={ativa}
                 onClick={() => trocarVisao(v.id)}
                 className={clsx(
-                  '-mb-px flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm whitespace-nowrap transition-colors',
+                  '-mb-px flex min-h-11 items-center gap-1.5 border-b-2 px-2.5 text-sm whitespace-nowrap transition-colors',
                   ativa
                     ? 'border-marca font-bold text-foreground'
                     : 'border-transparent font-medium text-muted-foreground hover:text-foreground',
@@ -341,6 +357,13 @@ export function LeadsDoCrm() {
           ]}
         />
       </div>
+
+      {visao.id === 'vencidos' && linhas.length > 0 && (
+        <p className="mt-4 text-sm text-muted-foreground">
+          A data provável passou há mais de {DIAS_ATE_VENCER} dias, por isso saíram da fila. Se a data mudou, corrija a DPP
+          na ficha; se já nasceu ou não fechou, marque como perdido.
+        </p>
+      )}
 
       {carregando ? (
         <p className="py-16 text-center text-sm text-muted-foreground">Carregando os leads…</p>
@@ -417,7 +440,7 @@ export function LeadsDoCrm() {
                 <thead>
                   <tr className="border-b border-border bg-muted/50 text-left text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
                     <Cabeca coluna="familia" rotulo="Família" ordem={ordem} onOrdenar={ordenarPor} className="pl-4" />
-                    <Cabeca coluna="prazo" rotulo="Prazo" ordem={ordem} onOrdenar={ordenarPor} />
+                    <Cabeca coluna="prazo" rotulo="Data provável" ordem={ordem} onOrdenar={ordenarPor} />
                     <th scope="col" className="px-3 py-2.5 font-bold">
                       Situação
                     </th>
@@ -432,7 +455,7 @@ export function LeadsDoCrm() {
                       onOrdenar={ordenarPor}
                       className="hidden lg:table-cell"
                     />
-                    <th scope="col" className="hidden px-3 py-2.5 font-bold xl:table-cell">
+                    <th scope="col" className="hidden px-3 py-2.5 font-bold 2xl:table-cell">
                       Origem
                     </th>
                     {comVendedor && (
@@ -563,7 +586,7 @@ function LinhaDaTabela({
         selecionada ? 'bg-marca-suave/70' : 'hover:bg-muted/40',
       )}
     >
-      <td className="max-w-0 py-2.5 pr-3 pl-4 md:w-[26%]">
+      <td className="max-w-0 min-w-52 py-2.5 pr-3 pl-4 md:w-[26%]">
         <div className="flex min-w-0 items-center gap-3">
           <span
             aria-hidden="true"
@@ -588,7 +611,21 @@ function LinhaDaTabela({
           </div>
         </div>
       </td>
-      <td className="px-3 py-2.5 whitespace-nowrap">{aberto ? <PilulaPrazo lead={lead} /> : <span className="text-muted-foreground">—</span>}</td>
+      <td className="px-3 py-2.5 whitespace-nowrap">
+        <DataProvavel lead={lead} hoje={hoje} soAData />
+        {/* Até a DPP, o que corre é o prazo da venda; depois dela, há quanto tempo passou. */}
+        {aberto && lead.dpp && (
+          <span className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+            {lead.dpp < hoje ? (
+              distanciaDaDpp(lead.dpp, hoje)
+            ) : (
+              <>
+                prazo <PilulaPrazo lead={lead} />
+              </>
+            )}
+          </span>
+        )}
+      </td>
       <td className="px-3 py-2.5">
         <PilulaSituacao lead={lead} />
       </td>
@@ -611,7 +648,7 @@ function LinhaDaTabela({
             ? 'na planilha'
             : 'nunca'}
       </td>
-      <td className="hidden px-3 py-2.5 text-muted-foreground xl:table-cell">{ROTULO_ORIGEM[lead.origem]}</td>
+      <td className="hidden px-3 py-2.5 text-muted-foreground 2xl:table-cell">{ROTULO_ORIGEM[lead.origem]}</td>
       {comVendedor && (
         <td className="hidden px-3 py-2.5 whitespace-nowrap lg:table-cell">
           {lead.vendedorNome ?? <span className="text-muted-foreground">sem vendedor</span>}

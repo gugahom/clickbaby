@@ -18,7 +18,7 @@ import {
   type MetaDeVenda,
 } from '../api/useDesempenho'
 import { useCrm } from '../crm/contexto'
-import { diaCurto, ehMeu, estaAberto, grupoDoHoje } from '../lib/leads'
+import { DIAS_ATE_VENCER, diaCurto, ehMeu, ehVencido, emTrabalho, grupoDoHoje } from '../lib/leads'
 
 /**
  * O INÍCIO DO CRM (01/12/2026, o desenho do gestor). É a tela de UMA LIDA: o
@@ -60,7 +60,8 @@ export function InicioDoCrm() {
     return leads.filter((l) => ehMeu(l, alvo, faz, alguemFazRepescagem))
   }, [leads, pessoas, alvo, alguemFazRepescagem])
 
-  const abertos = carteira.filter(estaAberto)
+  const abertos = carteira.filter((l) => emTrabalho(l, hoje))
+  const vencidos = carteira.filter((l) => ehVencido(l, hoje)).length
   const paraHoje = abertos.filter((l) => grupoDoHoje(l, hoje) !== null).length
   const urgentes = abertos.filter((l) => l.prioridade === 'urgente').length
   const atencao = abertos.filter((l) => l.prioridade === 'atencao').length
@@ -136,6 +137,15 @@ export function InicioDoCrm() {
           carregando={carregando}
         />
       </div>
+
+      {vencidos > 0 && (
+        <p className="mt-2.5 text-sm text-muted-foreground">
+          <Link to="/comercial/leads?visao=vencidos" className="font-semibold text-marca hover:underline">
+            {vencidos} {vencidos === 1 ? 'lead vencido' : 'leads vencidos'}
+          </Link>{' '}
+          fora da conta: a data provável passou há mais de {DIAS_ATE_VENCER} dias.
+        </p>
+      )}
 
       {/* ------------------------------------------------ as metas */}
       <div className="mt-4 grid gap-3 lg:grid-cols-2">

@@ -2516,6 +2516,15 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
     banco só impede dois ABERTOS (`criar_lead` devolve o existente); a tela é mais estrita e pega também
     o perdido (reabre-se pela ficha) e o que FECHOU — este com a caixa "É outra gestação", porque lead
     que virou caso não se reabre. No Editar, só vale quando o número muda.
+  * **O LEAD VENCE 15 DIAS DEPOIS DA DPP** (17/12/2026, pedido do gestor: "os que já passaram têm que
+    desaparecer daqui"). A fila contava a repescagem inteira, inclusive DPP de meses atrás. É uma CONTA da
+    tela (`ehVencido`, `DIAS_ATE_VENCER`, em `lib/leads.ts`), não um estado: nada encerra o lead sozinho.
+    Vencido, ele sai de Para hoje, Abertos, Repescagem, Início e Funil, e mora na visão **Vencidos**.
+    Volta se a DPP for corrigida ou se alguém marcar um retorno para depois do limite. Entre a DPP e os 15
+    dias ele continua na repescagem, porque parto atrasa.
+  * **A DPP É A REFERÊNCIA MAIOR** (mesmo pedido): pílula sólida ao lado do nome (`DataProvavel`), na fila,
+    na tabela, no funil e na ficha; passada a data, rosa, com "há N dias". O prazo da venda (DPP − 10) segue
+    ao lado, menor.
   * **A LISTA SE DIVIDE PELO MÊS DA DPP** (`lib/meses.ts`), como as abas da planilha, e não pelo da
     entrada: os importados entraram todos no mesmo dia. Cada mês abre e fecha e traz o placar (abertos,
     fecharam com a conversão, perdidos). Nascem abertos o mês de agora e os que têm urgente. Em "Para
