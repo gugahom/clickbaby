@@ -435,6 +435,7 @@ remover_entregavel(p_entregavel_id, p_motivo)           -- link errado; confirma
 -- o valor vendido e o contrato do caso (14/10/2026; ver seção 13) — atendimento/adm ou tela Comercial
 registrar_venda_do_caso(p_caso_id, p_item, p_valor, p_descricao, p_forma, p_parcelas, p_valor_parcela) -- valor no Pix + "até Nx de tanto" no cartão (27/10/2026); p_forma é das linhas de 26/10
 remover_venda_do_caso(p_venda_id)                -- não existe editar
+corrigir_vendedor_da_venda(p_venda_id, p_vendido_por) -- só QUEM VENDEU; gestão (tela Equipe) (18/12/2026)
 definir_contrato_do_caso(p_caso_id, p_url)       -- em branco tira; o link não vai para eventos
 definir_autorizacao_da_maternidade(p_caso_id, p_url) -- o link da HNSG (maternidades.pede_autorizacao); idem (10/12/2026)
 
@@ -2513,6 +2514,12 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
   **A VENDA NO NOME DE QUEM VENDEU** (16/12/2026, migration `20261216000319`):
   `vendas_do_caso.vendido_por` é a quem o desempenho credita; `registrado_por` segue sendo quem
   digitou. Só a gestão (tela Equipe) lança por outra pessoa, no "Vendido por" do `EditorDaVenda`.
+  **E CORRIGE DEPOIS** (18/12/2026, pedido do gestor: "essa venda aqui é do Gui"):
+  `corrigir_vendedor_da_venda` troca só o `vendido_por` de uma linha que já existe — valor e item
+  continuam sem editar —, com o de antes e o de depois em `eventos`. Toda linha de venda mostra
+  "vendido por" a quem vê a venda; a gestão toca no nome e troca, no detalhe do parto (na hora) e
+  no editor (no Salvar). A lista é o TIME COMERCIAL (`useQuemVende`: `doComercial`, e na falta
+  dele quem pode receber), não toda pessoa com a tela — a gestão inteira a tem por padrão.
   **O REGISTRO RÁPIDO E OS LEADS POR MÊS** (16/12/2026, pedido do gestor):
   * **"Novo lead" é UMA COLUNA**: mãe, telefone, DPP, maternidade e de onde veio; o nome do bebê e a
     observação abrem por caixa, e Enter salva. O vendedor é SEMPRE o da maternidade (Distribuição) — a

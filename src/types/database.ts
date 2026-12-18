@@ -2408,6 +2408,10 @@ export type Database = {
         Args: { p_caso_etapa_id: string }
         Returns: undefined
       }
+      corrigir_vendedor_da_venda: {
+        Args: { p_venda_id: string; p_vendido_por: string }
+        Returns: undefined
+      }
       criar_caso: {
         Args: {
           p_bebe_nome: string

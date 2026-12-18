@@ -181,7 +181,9 @@ function DialogoLigar({
     !ehBirth && !temPacote && 'o valor do pacote na venda',
     !ehBirth && !contrato && 'o link do contrato',
   ].filter(Boolean) as string[]
-  const mudouVenda = m !== null && (m.novas.length > 0 || m.removidas.length > 0 || m.contrato !== undefined)
+  const mudouVenda =
+    m !== null &&
+    (m.novas.length > 0 || m.removidas.length > 0 || (m.corrigidas ?? []).length > 0 || m.contrato !== undefined)
 
   async function confirmar() {
     if (m === null) return

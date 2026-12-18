@@ -82,6 +82,13 @@ export async function salvarVendaDoCaso(
     const { error } = await supabase.rpc('remover_venda_do_caso', { p_venda_id: id })
     if (error) throw falhou(error)
   }
+  for (const c of mudanca.corrigidas ?? []) {
+    try {
+      await corrigirVendedorDaVenda(c.vendaId, c.pessoaId)
+    } catch (e) {
+      throw falhou(e instanceof Error ? e : { message: 'Não deu para corrigir quem vendeu.' })
+    }
+  }
   for (const n of mudanca.novas) {
     const { error } = await supabase.rpc('registrar_venda_do_caso', {
       p_caso_id: casoId,
@@ -97,6 +104,15 @@ export async function salvarVendaDoCaso(
     })
     if (error) throw falhou(error)
   }
+}
+
+/**
+ * Troca quem VENDEU uma linha que já está no banco (18/12/2026). Só a gestão; o
+ * valor e o item não mudam — esses se corrigem apagando e lançando de novo.
+ */
+export async function corrigirVendedorDaVenda(vendaId: string, pessoaId: string): Promise<void> {
+  const { error } = await supabase.rpc('corrigir_vendedor_da_venda', { p_venda_id: vendaId, p_vendido_por: pessoaId })
+  if (error) throw new Error(error.message)
 }
 
 export function invalidarVendas(queryClient: QueryClient) {

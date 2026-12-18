@@ -38,7 +38,12 @@ export function DialogoLancarVenda({
   const tabela = atual.data ? tabelaAplicavel(preco.preco, atual.data.linhas, estado) : null
   const venda = mudancaDaVenda(estado, atual.data?.contrato ?? null, { tabela, entraSozinho: true })
   const m = venda.mudanca
-  const nadaMudou = m !== null && m.novas.length === 0 && m.removidas.length === 0 && m.contrato === undefined
+  const nadaMudou =
+    m !== null &&
+    m.novas.length === 0 &&
+    m.removidas.length === 0 &&
+    (m.corrigidas ?? []).length === 0 &&
+    m.contrato === undefined
 
   return (
     <Dialogo
