@@ -708,6 +708,14 @@ Rode as duas **depois de todo `db push` que toque schema**.
   ferramentas. Gatilho próprio (`gatilho`) só para o que não é campo — as pílulas de FASE, o
   chip da conta, os menus de ícone. Um gatilho feito à mão que imita campo é o padrão se
   desfazendo; foram três, e voltaram ao gatilho padrão.
+- **A ABA ABERTA RECEBE O AVISO DE VERSÃO NOVA** (18/12/2026). O app é uma página só: o código
+  chega na carga e fica até alguém recarregar, então uma aba aberta antes do Publicar roda a versão
+  velha por dias — foi o que fez a TV não abrir o dia novo em 10/12 e o gestor não achar no CRM, em
+  18/12, o que já estava no ar. `lib/versaoNova.ts` relê o `index.html` (a cada 5 min e quando a aba
+  volta à frente, no máximo uma vez por minuto) e compara o arquivo principal com o desta aba; mudou,
+  `AvisoDeVersaoNova` (montado em `main.tsx`, vale em toda tela) pede "Atualizar". NÃO recarrega
+  sozinho quem está usando — perderia o formulário pela metade —, MENOS no modo TV, que ninguém toca,
+  e mesmo ali não com diálogo aberto ou campo em foco. Só em produção.
 - Realtime via canais do Supabase no Quadro e na Fila.
 - Mobile-first. O layout desktop é a adaptação, não o contrário.
 - Tema escuro obrigatório — metade da operação é noturna.

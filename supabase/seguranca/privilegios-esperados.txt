@@ -293,3 +293,4 @@ REVOKE ALL ON FUNCTION public.tem_tela(p_tela public.tela) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.tipo_tem_segunda_rodada(p_tipo public.etapa_tipo) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.transferir_etapa(p_caso_etapa_id uuid, p_para_pessoa_id uuid, p_motivo text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.venda_no_periodo(p_caso_id uuid, p_de date, p_ate date) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.vendido_por_padrao() FROM PUBLIC;
