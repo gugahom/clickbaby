@@ -307,6 +307,13 @@ export function descreverEvento(evento: EventoHistorico): LinhaHistorico {
         tom: 'sistema',
       }
     }
+    // Quem vendeu, corrigido pela gestão (18/12/2026). Os ids ficam no payload;
+    // a frase não diz nomes nem valor.
+    case 'venda_vendedor_corrigido': {
+      const item = texto(evento.payload, 'item')
+      const rotulo = item && item in ROTULO_ITEM_DE_VENDA ? ROTULO_ITEM_DE_VENDA[item as ItemDeVenda] : null
+      return { ...base, acao: `Corrigiu quem vendeu${rotulo ? ` · ${rotulo}` : ''}`, tom: 'sistema' }
+    }
     case 'contrato_definido':
       return {
         ...base,

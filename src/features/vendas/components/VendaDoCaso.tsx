@@ -1,8 +1,12 @@
+import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { BotaoCopiar } from '@/components/ui/BotaoCopiar'
 import { Botao } from '@/components/ui/Botao'
 import { usePodeVenda } from '../podeVenda'
 import { formatarMoeda } from '@/lib/formato'
-import { useVendaDoCaso } from '../api/useVendaDoCaso'
+import { corrigirVendedorDaVenda, invalidarVendas, useVendaDoCaso } from '../api/useVendaDoCaso'
+import { useQuemVende } from '../api/useQuemVende'
+import { VendedorDaLinha } from './VendedorDaLinha'
 import { alternativaNoCartao, rotuloDaLinha, sufixoDoValor } from '../lib/vendas'
 
 /**
@@ -26,7 +30,24 @@ export function VendaDoCaso({
 }) {
   const pode = usePodeVenda()
   const { data, error, isPending } = useVendaDoCaso(casoId, pode)
+  const queryClient = useQueryClient()
+  const { gestao, vendedores } = useQuemVende()
+  const [trocando, setTrocando] = useState<string | null>(null)
+  const [erroDaTroca, setErroDaTroca] = useState<string | null>(null)
   if (!pode) return null
+
+  // A gestão corrige QUEM VENDEU direto aqui (18/12/2026): um toque, com evento
+  // no histórico — sem abrir o formulário para mudar um nome.
+  function trocarVendedor(vendaId: string, pessoaId: string) {
+    setErroDaTroca(null)
+    setTrocando(vendaId)
+    corrigirVendedorDaVenda(vendaId, pessoaId)
+      .catch((e: unknown) => setErroDaTroca(e instanceof Error ? e.message : 'Não deu para trocar quem vendeu.'))
+      .finally(() => {
+        setTrocando(null)
+        void invalidarVendas(queryClient)
+      })
+  }
 
   return (
     <section className="rounded-md border border-border px-3 py-2.5" aria-label="Venda do caso">
@@ -50,7 +71,16 @@ export function VendaDoCaso({
                 // AS DUAS CONDIÇÕES, como o vendedor passa ao cliente (27/10/2026):
                 // "R$ 1.490,00 no Pix", e embaixo "ou até 6x de R$ 265,00 no cartão".
                 <li key={l.id} className="flex justify-between gap-3">
-                  <span className="min-w-0 truncate text-muted-foreground">{rotuloDaLinha(l)}</span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-muted-foreground">{rotuloDaLinha(l)}</span>
+                    <VendedorDaLinha
+                      vendedorId={l.vendidoPorId}
+                      nome={l.vendidoPorNome}
+                      vendedores={gestao ? vendedores : []}
+                      ocupado={trocando === l.id}
+                      onEscolher={(id) => trocarVendedor(l.id, id)}
+                    />
+                  </span>
                   <span className="flex-shrink-0 text-right tabular-nums">
                     <span className="font-semibold text-foreground">{formatarMoeda(l.valor)}</span>
                     {sufixoDoValor(l) && <span className="ml-1 text-xs text-muted-foreground">{sufixoDoValor(l)}</span>}
@@ -66,6 +96,8 @@ export function VendaDoCaso({
               Nenhum valor lançado{ondeLancar ? ` — ${ondeLancar}` : ''}.
             </p>
           )}
+
+          {erroDaTroca && <p className="mt-1 text-xs font-semibold text-atrasado">{erroDaTroca}</p>}
 
           <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-border pt-2 text-sm">
             {data.contrato ? (

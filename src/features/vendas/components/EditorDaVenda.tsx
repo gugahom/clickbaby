@@ -1,7 +1,7 @@
-import type { KeyboardEvent } from 'react'
+import type { KeyboardEvent, ReactNode } from 'react'
 import { useAuth } from '@/features/auth/contexto'
-import { useTelas } from '@/features/auth/telas'
-import { usePessoasDoComercial } from '@/features/comercial/api/useLeads'
+import { useQuemVende } from '../api/useQuemVende'
+import { VendedorDaLinha } from './VendedorDaLinha'
 import { Botao } from '@/components/ui/Botao'
 import { BotaoIcone } from '@/components/ui/BotaoIcone'
 import { CampoTexto } from '@/components/ui/CampoTexto'
@@ -80,15 +80,24 @@ export function EditorDaVenda({
 
   // QUEM VENDEU (16/12/2026, pedido do gestor): a gestão — quem tem a tela
   // Equipe, a mesma do Início geral do CRM e das metas — lança no nome de quem
-  // vende, para o ranking, a semana e a meta contarem para a pessoa certa. A
-  // lista é a do ranking: ativa, com conta e com a tela Comercial. O banco
-  // confere as duas coisas (`registrar_venda_do_caso`).
+  // vende, para o ranking, a semana e a meta contarem para a pessoa certa. Desde
+  // 18/12/2026 a lista é o TIME COMERCIAL (`useQuemVende`), e a mesma lista
+  // corrige o vendedor das linhas que já estão no banco. O banco confere tudo.
   const { pessoa } = useAuth()
-  const gestao = useTelas().has('equipe')
-  const { data: pessoas = [] } = usePessoasDoComercial()
-  const vendedores = gestao ? pessoas.filter((p) => p.podeReceber && p.id !== pessoa?.id) : []
+  const { gestao, vendedores: time } = useQuemVende()
+  const vendedores = time.filter((p) => p.id !== pessoa?.id)
   const EU = 'eu'
   const vendedorEscolhido = vendedores.find((p) => p.id === estado.vendidoPor)
+
+  // Volta ao vendedor gravado = não há o que corrigir.
+  const corrigirVendedor = (venda: { id: string; vendidoPorId: string }, pessoaId: string) => {
+    const vendedores = { ...estado.vendedores }
+    if (pessoaId === venda.vendidoPorId) delete vendedores[venda.id]
+    else vendedores[venda.id] = pessoaId
+    onMudar({ ...estado, vendedores })
+  }
+  const nomeDe = (id: string, gravado: string | null) =>
+    time.find((p) => p.id === id)?.nome ?? (id === pessoa?.id ? pessoa.nome : gravado)
 
   const mudarRascunho = (parcial: Partial<typeof r>) => onMudar({ ...estado, rascunho: { ...r, ...parcial } })
 
@@ -130,10 +139,20 @@ export function EditorDaVenda({
         {quantas > 0 && <span className="text-sm font-extrabold tabular-nums">{formatarMoeda(total)}</span>}
       </div>
 
+      {/* Para a gestão o campo aparece SEMPRE (18/12/2026): quando ele some por
+          falta de gente no time, quem lança acha que a função não existe. */}
+      {gestao && vendedores.length === 0 && (
+        <p className="text-xs font-semibold text-atencao-tinta">
+          Para escolher quem vendeu, os vendedores precisam de conta e da tela Comercial (em Equipe). Sem isso, a venda
+          fica no seu nome.
+        </p>
+      )}
       {vendedores.length > 0 && (
         <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
           <div className="w-full sm:w-64">
-            <span className="text-xs font-medium text-muted-foreground">Vendido por</span>
+            <span className="text-xs font-medium text-muted-foreground">
+              {existentes.length > 0 ? 'Vendido por (nas vendas novas)' : 'Vendido por'}
+            </span>
             <div className="mt-1">
               <Dropdown
                 larguraCheia
@@ -167,7 +186,15 @@ export function EditorDaVenda({
               valor={l.valor}
               sufixo={sufixoDoValor(l)}
               alternativa={alternativaNoCartao(l)}
-              vendedor={gestao ? l.vendidoPorNome : null}
+              vendedor={
+                <VendedorDaLinha
+                  vendedorId={estado.vendedores[l.id] ?? l.vendidoPorId}
+                  nome={nomeDe(estado.vendedores[l.id] ?? l.vendidoPorId, l.vendidoPorNome)}
+                  vendedores={gestao ? time : []}
+                  onEscolher={(id) => corrigirVendedor(l, id)}
+                />
+              }
+              corrigido={estado.vendedores[l.id] !== undefined}
               onTirar={() => onMudar({ ...estado, removidas: [...estado.removidas, l.id] })}
             />
           ))}
@@ -178,12 +205,21 @@ export function EditorDaVenda({
               valor={l.valor}
               sufixo={sufixoDoValor({ forma: null, ...l })}
               alternativa={alternativaNoCartao({ forma: null, ...l })}
-              vendedor={vendedorEscolhido?.nome ?? null}
+              vendedor={
+                gestao ? (
+                  <span className="block text-xs break-words text-muted-foreground">
+                    vendido por {vendedorEscolhido?.nome ?? pessoa?.nome ?? 'você'}
+                  </span>
+                ) : null
+              }
               nova
               onTirar={() => onMudar({ ...estado, novas: estado.novas.filter((n) => n.chave !== l.chave) })}
             />
           ))}
         </ul>
+      )}
+      {Object.keys(estado.vendedores).length > 0 && (
+        <p className="text-xs font-semibold text-marca">O vendedor corrigido vale ao salvar.</p>
       )}
       {estado.removidas.length > 0 && (
         <p className="text-xs text-muted-foreground">
@@ -306,11 +342,14 @@ function Linha({
   sufixo,
   alternativa,
   vendedor,
+  corrigido = false,
   nova,
   onTirar,
 }: {
-  /** Quem vendeu — só a gestão vê, e só quando ela escolhe ou lê o vendedor. */
-  vendedor?: string | null
+  /** Quem vendeu: o nome, ou o seletor da gestão (`VendedorDaLinha`). */
+  vendedor?: ReactNode
+  /** O vendedor mudou e ainda não foi salvo. */
+  corrigido?: boolean
   rotulo: string
   valor: number
   /** "no Pix" — ou como a linha de 26/10 foi paga. */
@@ -330,7 +369,12 @@ function Linha({
           {nova && <span className="ml-1.5 text-xs font-normal text-muted-foreground">nova</span>}
         </span>
         {alternativa && <span className="block text-xs text-muted-foreground">{alternativa}</span>}
-        {vendedor && <span className="block text-xs break-words text-muted-foreground">vendido por {vendedor}</span>}
+        {vendedor && (
+          <span className="flex flex-wrap items-center gap-x-1.5">
+            {vendedor}
+            {corrigido && <span className="text-xs font-semibold text-marca">alterado</span>}
+          </span>
+        )}
       </span>
       <span className="flex-shrink-0 text-right tabular-nums">
         {formatarMoeda(valor)}

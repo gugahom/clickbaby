@@ -101,6 +101,12 @@ export interface EstadoDaVenda {
    * com as vendas do time no nome dele.
    */
   vendidoPor: string | null
+  /**
+   * QUEM VENDEU AS LINHAS QUE JÁ ESTÃO NO BANCO, corrigido (18/12/2026, pedido
+   * do gestor: "essa venda aqui é do Gui"): id da venda → pessoa. Só a gestão
+   * mexe, e vale no Salvar, como o resto do formulário.
+   */
+  vendedores: Record<string, string>
 }
 
 export const RASCUNHO_VAZIO: Rascunho = {
@@ -118,6 +124,7 @@ export const VENDA_INTOCADA: EstadoDaVenda = {
   novas: [],
   rascunho: RASCUNHO_VAZIO,
   vendidoPor: null,
+  vendedores: {},
 }
 
 export interface MudancaDaVenda {
@@ -125,6 +132,8 @@ export interface MudancaDaVenda {
   contrato?: string
   /** Ausente = as linhas novas são de quem lança. */
   vendidoPor?: string
+  /** O vendedor corrigido das linhas que já existiam (18/12/2026). */
+  corrigidas?: { vendaId: string; pessoaId: string }[]
   removidas: string[]
   novas: { item: ItemDeVenda; valor: number; descricao: string | null; parcelas: number | null; valorParcela: number | null }[]
 }
@@ -228,11 +237,16 @@ export function mudancaDaVenda(
   }
 
   const novas = [...estado.novas, ...(rascunhoEntra ? [linhaDoRascunho(r)] : [])]
+  // A linha que vai sair não precisa de vendedor novo.
+  const corrigidas = Object.entries(estado.vendedores)
+    .filter(([vendaId]) => !estado.removidas.includes(vendaId))
+    .map(([vendaId, pessoaId]) => ({ vendaId, pessoaId }))
   return {
     falta: null,
     mudanca: {
       ...(contrato !== null && contrato !== (contratoAtual ?? '') ? { contrato } : {}),
       ...(estado.vendidoPor ? { vendidoPor: estado.vendidoPor } : {}),
+      ...(corrigidas.length > 0 ? { corrigidas } : {}),
       removidas: estado.removidas,
       novas: novas.map((n) => ({
         item: n.item,
