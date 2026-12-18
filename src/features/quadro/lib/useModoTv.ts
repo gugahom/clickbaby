@@ -45,6 +45,11 @@ export function useModoTv(): readonly [boolean, () => void] {
   return [valor, alternarModoTv] as const
 }
 
+/** O valor de agora, fora do React — para quem decide sem renderizar (o aviso de versão nova). */
+export function modoTvLigado(): boolean {
+  return ligado
+}
+
 export function alternarModoTv(): void {
   ligado = !ligado
   gravarPreferencia(ligado)
