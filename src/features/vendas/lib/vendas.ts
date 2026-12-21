@@ -96,9 +96,10 @@ export interface EstadoDaVenda {
   novas: LinhaNova[]
   rascunho: Rascunho
   /**
-   * Quem vendeu as linhas novas (16/12/2026): nulo = quem está lançando. Só a
-   * gestão escolhe outra pessoa — o gestor que cria casos à mão não pode ficar
-   * com as vendas do time no nome dele.
+   * Quem vendeu as linhas NOVAS (16/12/2026): nulo = ninguém escolheu, e vale
+   * quem vendeu o resto do caso, ou quem está lançando (`vendedorDasNovas`). Só
+   * a gestão escolhe outra pessoa — o gestor que cria casos à mão não pode
+   * ficar com as vendas do time no nome dele.
    */
   vendidoPor: string | null
   /**
@@ -136,6 +137,64 @@ export interface MudancaDaVenda {
   corrigidas?: { vendaId: string; pessoaId: string }[]
   removidas: string[]
   novas: { item: ItemDeVenda; valor: number; descricao: string | null; parcelas: number | null; valorParcela: number | null }[]
+}
+
+type LinhaComVendedor = { id: string; vendidoPorId: string }
+
+/** Quem vendeu as linhas do banco COMO VÃO FICAR ao salvar, sem repetir. */
+function vendedoresDoCaso(estado: EstadoDaVenda, linhas: LinhaComVendedor[]): string[] {
+  return [
+    ...new Set(
+      linhas.filter((l) => !estado.removidas.includes(l.id)).map((l) => estado.vendedores[l.id] ?? l.vendidoPorId),
+    ),
+  ]
+}
+
+/**
+ * De quem são as linhas novas, ou nulo = de quem lança. A venda a mais num caso
+ * que o Gui vendeu é do Gui, a não ser que a gestão diga outra coisa: o campo
+ * mostra um nome só, e creditar outra pessoa seria mentir na tela.
+ * `creditaveis` são as pessoas que o banco aceita — vazio para quem não é da
+ * gestão, que só lança no próprio nome.
+ */
+export function vendedorDasNovas(
+  estado: EstadoDaVenda,
+  linhas: LinhaComVendedor[],
+  creditaveis: ReadonlySet<string>,
+): string | null {
+  if (estado.vendidoPor !== null) return estado.vendidoPor
+  const [unico, ...outros] = vendedoresDoCaso(estado, linhas)
+  return unico !== undefined && outros.length === 0 && creditaveis.has(unico) ? unico : null
+}
+
+/** O que o campo "Vendido por" mostra: a pessoa, ou nulo com mais de um vendedor. */
+export function vendedorDaVenda(
+  estado: EstadoDaVenda,
+  linhas: LinhaComVendedor[],
+  novasSaoDe: string | null,
+): string | null {
+  const todos = new Set(vendedoresDoCaso(estado, linhas))
+  if (novasSaoDe !== null && (todos.size === 0 || estado.novas.length > 0)) todos.add(novasSaoDe)
+  const [unico, ...outros] = todos
+  return unico !== undefined && outros.length === 0 ? unico : null
+}
+
+/**
+ * O CAMPO "VENDIDO POR" VALE PARA A VENDA INTEIRA (21/12/2026, o gestor: "vai
+ * passar essa venda para o Guilherme, e conclui, não salva"). Ele só valia para
+ * as linhas novas: num caso já lançado, trocar ali e salvar não gravava nada, e
+ * o formulário fechava como se tivesse gravado.
+ */
+export function trocarVendedorDaVenda(
+  estado: EstadoDaVenda,
+  linhas: LinhaComVendedor[],
+  pessoaId: string,
+): EstadoDaVenda {
+  const vendedores: Record<string, string> = {}
+  for (const l of linhas) {
+    if (!estado.removidas.includes(l.id) && l.vendidoPorId !== pessoaId) vendedores[l.id] = pessoaId
+  }
+  return { ...estado, vendedores, vendidoPor: pessoaId }
 }
 
 /** O link tem cara de link? Espelho da checagem de `definir_contrato_do_caso`. */
@@ -222,7 +281,18 @@ export function proximoRascunho(r: Rascunho): Rascunho {
 export function mudancaDaVenda(
   estado: EstadoDaVenda,
   contratoAtual: string | null,
-  { tabela = null, entraSozinho = false }: { tabela?: PrecoDoPacote | null; entraSozinho?: boolean } = {},
+  {
+    tabela = null,
+    entraSozinho = false,
+    linhas,
+    creditaveis,
+  }: {
+    tabela?: PrecoDoPacote | null
+    entraSozinho?: boolean
+    /** As linhas do banco e quem pode receber a venda (`vendedorDasNovas`). */
+    linhas: LinhaComVendedor[]
+    creditaveis: ReadonlySet<string>
+  },
 ): { mudanca: MudancaDaVenda; falta: null } | { mudanca: null; falta: string } {
   const bruto = estado.rascunho
   const r = rascunhoEfetivo(bruto, tabela)
@@ -241,11 +311,12 @@ export function mudancaDaVenda(
   const corrigidas = Object.entries(estado.vendedores)
     .filter(([vendaId]) => !estado.removidas.includes(vendaId))
     .map(([vendaId, pessoaId]) => ({ vendaId, pessoaId }))
+  const vendidoPor = vendedorDasNovas(estado, linhas, creditaveis)
   return {
     falta: null,
     mudanca: {
       ...(contrato !== null && contrato !== (contratoAtual ?? '') ? { contrato } : {}),
-      ...(estado.vendidoPor ? { vendidoPor: estado.vendidoPor } : {}),
+      ...(vendidoPor ? { vendidoPor } : {}),
       ...(corrigidas.length > 0 ? { corrigidas } : {}),
       removidas: estado.removidas,
       novas: novas.map((n) => ({

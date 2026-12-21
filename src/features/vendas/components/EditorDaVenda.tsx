@@ -23,6 +23,9 @@ import {
   rascunhoEfetivo,
   rotuloDaLinha,
   sufixoDoValor,
+  trocarVendedorDaVenda,
+  vendedorDaVenda,
+  vendedorDasNovas,
   type EstadoDaVenda,
   type ItemDeVenda,
   type PrecoDoPacote,
@@ -84,20 +87,32 @@ export function EditorDaVenda({
   // 18/12/2026 a lista é o TIME COMERCIAL (`useQuemVende`), e a mesma lista
   // corrige o vendedor das linhas que já estão no banco. O banco confere tudo.
   const { pessoa } = useAuth()
-  const { gestao, vendedores: time } = useQuemVende()
+  // O campo vale para a VENDA INTEIRA (21/12/2026): ver `trocarVendedorDaVenda`.
+  const { gestao, vendedores: time, creditaveis } = useQuemVende()
   const vendedores = time.filter((p) => p.id !== pessoa?.id)
-  const EU = 'eu'
-  const vendedorEscolhido = vendedores.find((p) => p.id === estado.vendidoPor)
+  const novasSaoDe = vendedorDasNovas(estado, existentes, creditaveis) ?? pessoa?.id ?? null
+  const vendedor = vendedorDaVenda(estado, existentes, novasSaoDe)
 
   // Volta ao vendedor gravado = não há o que corrigir.
   const corrigirVendedor = (venda: { id: string; vendidoPorId: string }, pessoaId: string) => {
     const vendedores = { ...estado.vendedores }
     if (pessoaId === venda.vendidoPorId) delete vendedores[venda.id]
     else vendedores[venda.id] = pessoaId
-    onMudar({ ...estado, vendedores })
+    // Sem linha nova, a escolha do campo já virou a das linhas: ela recomeça.
+    onMudar({ ...estado, vendedores, vendidoPor: estado.novas.length > 0 ? estado.vendidoPor : null })
   }
   const nomeDe = (id: string, gravado: string | null) =>
     time.find((p) => p.id === id)?.nome ?? (id === pessoa?.id ? pessoa.nome : gravado)
+  const nomeDoVendedor = (id: string) =>
+    nomeDe(id, existentes.find((l) => l.vendidoPorId === id)?.vendidoPorNome ?? null) ?? 'pessoa removida'
+  const opcoesDeVendedor = [
+    ...(pessoa ? [{ id: pessoa.id, rotulo: `${pessoa.nome} (eu)` }] : []),
+    ...vendedores.map((p) => ({ id: p.id, rotulo: p.nome })),
+  ]
+  // Quem está gravado aparece mesmo fora do time (outro gestor que lançou).
+  if (vendedor !== null && !opcoesDeVendedor.some((o) => o.id === vendedor)) {
+    opcoesDeVendedor.push({ id: vendedor, rotulo: nomeDoVendedor(vendedor) })
+  }
 
   const mudarRascunho = (parcial: Partial<typeof r>) => onMudar({ ...estado, rascunho: { ...r, ...parcial } })
 
@@ -150,27 +165,26 @@ export function EditorDaVenda({
       {vendedores.length > 0 && (
         <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
           <div className="w-full sm:w-64">
-            <span className="text-xs font-medium text-muted-foreground">
-              {existentes.length > 0 ? 'Vendido por (nas vendas novas)' : 'Vendido por'}
-            </span>
+            <span className="text-xs font-medium text-muted-foreground">Vendido por</span>
             <div className="mt-1">
               <Dropdown
                 larguraCheia
                 buscavel
-                rotulo="Quem vendeu"
-                selecionado={estado.vendidoPor ?? EU}
-                onEscolher={(item) => onMudar({ ...estado, vendidoPor: item.id === EU ? null : item.id })}
-                itens={[
-                  { id: EU, rotulo: pessoa ? `${pessoa.nome} (eu)` : 'Eu' },
-                  ...vendedores.map((p) => ({ id: p.id, rotulo: p.nome })),
-                ]}
+                desabilitado={carregando}
+                rotulo={vendedor === null ? 'Mais de um vendedor' : 'Quem vendeu'}
+                selecionado={vendedor ?? undefined}
+                onEscolher={(item) => onMudar(trocarVendedorDaVenda(estado, existentes, item.id))}
+                itens={opcoesDeVendedor}
               />
             </div>
           </div>
-          {vendedorEscolhido && (
+          {vendedor !== null && vendedor !== pessoa?.id && (
             <p className="pb-3 text-xs font-semibold text-marca">
-              As vendas novas contam para {vendedorEscolhido.nome} no ranking e na meta.
+              A venda conta para {nomeDoVendedor(vendedor)} no ranking e na meta.
             </p>
+          )}
+          {vendedor === null && (
+            <p className="pb-3 text-xs text-muted-foreground">Escolher aqui troca todas as vendas deste caso.</p>
           )}
         </div>
       )}
@@ -208,7 +222,7 @@ export function EditorDaVenda({
               vendedor={
                 gestao ? (
                   <span className="block text-xs break-words text-muted-foreground">
-                    vendido por {vendedorEscolhido?.nome ?? pessoa?.nome ?? 'você'}
+                    vendido por {novasSaoDe ? nomeDoVendedor(novasSaoDe) : 'você'}
                   </span>
                 ) : null
               }

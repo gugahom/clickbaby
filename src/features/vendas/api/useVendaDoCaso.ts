@@ -115,8 +115,13 @@ export async function corrigirVendedorDaVenda(vendaId: string, pessoaId: string)
   if (error) throw new Error(error.message)
 }
 
+/** A venda do caso, e o que SOMA vendas: o ranking e a meta do CRM, e o relatório externo. */
 export function invalidarVendas(queryClient: QueryClient) {
-  return queryClient.invalidateQueries({ queryKey: [CHAVE] })
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: [CHAVE] }),
+    queryClient.invalidateQueries({ queryKey: ['comercial', 'desempenho'] }),
+    queryClient.invalidateQueries({ queryKey: ['operacao'] }),
+  ])
 }
 
 /**

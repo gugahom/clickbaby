@@ -20,6 +20,7 @@ import { IconeCheck } from '@/components/ui/icones'
 import type { TermoStatus } from '@/features/quadro/types'
 import { usePodeVenda } from '@/features/vendas/podeVenda'
 import { usePrecoDoPacote, useVendaDoCaso } from '@/features/vendas/api/useVendaDoCaso'
+import { useQuemVende } from '@/features/vendas/api/useQuemVende'
 import { EditorDaVenda } from '@/features/vendas/components/EditorDaVenda'
 import { VENDA_INTOCADA, mudancaDaVenda, tabelaAplicavel, type EstadoDaVenda } from '@/features/vendas/lib/vendas'
 
@@ -184,6 +185,7 @@ function FormularioDoCaso({
   const [erro, setErro] = useState<string | null>(null)
   const ocupado = criar.isPending || editar.isPending || fechar.isPending
   const podeVenda = usePodeVenda()
+  const { creditaveis } = useQuemVende()
   const vendaAtual = useVendaDoCaso(caso?.id ?? null, podeVenda)
   const [estadoDaVenda, setEstadoDaVenda] = useState<EstadoDaVenda>(VENDA_INTOCADA)
   // O PREÇO DA TABELA (27/10/2026), pelo pacote e pela maternidade escolhidos.
@@ -195,7 +197,12 @@ function FormularioDoCaso({
     ? tabelaAplicavel(preco.preco, vendaAtual.data?.linhas ?? [], estadoDaVenda)
     : null
   const venda = podeVenda
-    ? mudancaDaVenda(estadoDaVenda, vendaAtual.data?.contrato ?? null, { tabela: tabelaDaVenda, entraSozinho: caso === undefined })
+    ? mudancaDaVenda(estadoDaVenda, vendaAtual.data?.contrato ?? null, {
+        tabela: tabelaDaVenda,
+        entraSozinho: caso === undefined,
+        linhas: vendaAtual.data?.linhas ?? [],
+        creditaveis,
+      })
     : null
 
   const pacote = cadastros.data?.pacotes.find((p) => p.id === pacoteId)

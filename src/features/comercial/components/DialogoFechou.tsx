@@ -6,6 +6,7 @@ import { FecharVendaDialogo } from '@/features/calendario/components/FormularioD
 import { useCasoEditavel } from '@/features/calendario/api/useCalendario'
 import { useCadastros } from '@/features/quadro/api/useCadastros'
 import { invalidarVendas, salvarVendaDoCaso, usePrecoDoPacote, useVendaDoCaso } from '@/features/vendas/api/useVendaDoCaso'
+import { useQuemVende } from '@/features/vendas/api/useQuemVende'
 import { EditorDaVenda } from '@/features/vendas/components/EditorDaVenda'
 import { VENDA_INTOCADA, mudancaDaVenda, tabelaAplicavel, type EstadoDaVenda } from '@/features/vendas/lib/vendas'
 import { useCasosParecidos, useMarcarGanho, useMarcarGanhoSemCaso, type CasoParecido } from '../api/useLeads'
@@ -159,6 +160,7 @@ function DialogoLigar({
   const editavel = useCasoEditavel(caso.id)
   const cadastros = useCadastros(true)
   const atual = useVendaDoCaso(caso.id, true)
+  const { creditaveis } = useQuemVende()
   const preco = usePrecoDoPacote(editavel.data?.pacoteId ?? null, editavel.data?.maternidadeId ?? null, true)
   const [estado, setEstado] = useState<EstadoDaVenda>(VENDA_INTOCADA)
   const [salvando, setSalvando] = useState(false)
@@ -169,7 +171,12 @@ function DialogoLigar({
   // cobra nada (é o "virou BIRTH" da planilha).
   const ehBirth = slug.startsWith('birth')
   const tabela = atual.data ? tabelaAplicavel(preco.preco, atual.data.linhas, estado) : null
-  const venda = mudancaDaVenda(estado, atual.data?.contrato ?? null, { tabela, entraSozinho: true })
+  const venda = mudancaDaVenda(estado, atual.data?.contrato ?? null, {
+    tabela,
+    entraSozinho: true,
+    linhas: atual.data?.linhas ?? [],
+    creditaveis,
+  })
   const m = venda.mudanca
   const temPacote =
     (atual.data?.linhas.some((l) => l.item === 'pacote' && !(m?.removidas ?? []).includes(l.id)) ?? false) ||

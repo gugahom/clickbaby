@@ -2520,6 +2520,11 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
   "vendido por" a quem vê a venda; a gestão toca no nome e troca, no detalhe do parto (na hora) e
   no editor (no Salvar). A lista é o TIME COMERCIAL (`useQuemVende`: `doComercial`, e na falta
   dele quem pode receber), não toda pessoa com a tela — a gestão inteira a tem por padrão.
+  **O CAMPO "VENDIDO POR" VALE PARA A VENDA INTEIRA** (21/12/2026, o gestor: "não salva que foi o
+  Guilherme"): ele só valia para as linhas NOVAS, e num caso já lançado trocar ali e salvar fechava
+  sem gravar nada. Agora troca todas as linhas do caso; com vendedores diferentes mostra "Mais de um
+  vendedor", e cada linha continua trocável. Venda a mais herda o vendedor do caso
+  (`vendedorDasNovas`), e a troca atualiza o ranking, a meta e o relatório na hora.
   **O REGISTRO RÁPIDO E OS LEADS POR MÊS** (16/12/2026, pedido do gestor):
   * **"Novo lead" é UMA COLUNA**: mãe, telefone, DPP, maternidade e de onde veio; o nome do bebê e a
     observação abrem por caixa, e Enter salva. O vendedor é SEMPRE o da maternidade (Distribuição) — a
