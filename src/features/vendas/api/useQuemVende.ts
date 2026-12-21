@@ -19,7 +19,12 @@ import {
  * Só a gestão (tela Equipe) escolhe; para os outros a lista vem vazia. O banco
  * confere as duas coisas (`registrar_venda_do_caso`, `corrigir_vendedor_da_venda`).
  */
-export function useQuemVende(): { gestao: boolean; vendedores: PessoaDoComercial[] } {
+export function useQuemVende(): {
+  gestao: boolean
+  vendedores: PessoaDoComercial[]
+  /** Os ids que o banco aceita como vendedor — mais largo que a lista: a gestão conta. */
+  creditaveis: ReadonlySet<string>
+} {
   const gestao = useTelas().has('equipe')
   const { data: pessoas = [] } = usePessoasDoComercial()
   const { data: daMaternidade = [] } = useVendedoresDasMaternidades()
@@ -28,5 +33,9 @@ export function useQuemVende(): { gestao: boolean; vendedores: PessoaDoComercial
     const time = doComercial(pessoas, daMaternidade)
     return time.length > 0 ? time : pessoas.filter((p) => p.podeReceber)
   }, [gestao, pessoas, daMaternidade])
-  return { gestao, vendedores }
+  const creditaveis = useMemo(
+    () => new Set(gestao ? pessoas.filter((p) => p.podeReceber).map((p) => p.id) : []),
+    [gestao, pessoas],
+  )
+  return { gestao, vendedores, creditaveis }
 }
