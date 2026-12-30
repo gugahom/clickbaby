@@ -1,14 +1,16 @@
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import clsx from 'clsx'
 import { FiltrosDeBusca } from '@/components/ui/FiltrosDeBusca'
 import { Chevron, IconeConversa, IconeOrdenar } from '@/components/ui/icones'
 import { iniciais } from '@/lib/iniciais'
-import { CabecaDoMes, LEADS_POR_MES, MostrarOResto } from '../components/CabecaDoMes'
+import { useTelas } from '@/features/auth/telas'
+import { AbasDeMes, PlacarDoMes } from '../components/AbasDeMes'
 import { FilaDeHoje } from '../components/FilaDeHoje'
 import { LinhaDoLead } from '../components/LinhaDoLead'
-import { DataProvavel, PilulaLembrete, PilulaPrazo, PilulaRetorno, PilulaSituacao } from '../components/Pilulas'
+import { DataProvavel, PilulaPrazo, PilulaProximoPasso, PilulaSituacao } from '../components/Pilulas'
 import { useCrm } from '../crm/contexto'
+import { GRUPOS_DO_DIA, contar, type GrupoDoDia } from '../lib/hoje'
 import {
   DIAS_DE_REPESCAGEM,
   ORDEM_PRIORIDADE,
@@ -18,8 +20,6 @@ import {
   distanciaDaDpp,
   emTrabalho,
   estaAberto,
-  filaSemCombinados,
-  grupoDoHoje,
   haQuantoTempo,
   incompleto,
   linkDoWhatsapp,
@@ -31,24 +31,23 @@ import {
   type Lead,
   type OrigemLead,
 } from '../lib/leads'
-import { agruparPorMes, mesesQueNascemAbertos, resumosPorMes } from '../lib/meses'
+import { agruparPorMes, mesDoLead, nomeDoMes, resumosPorMes } from '../lib/meses'
 
 /**
  * AS VISÕES são listas que se esvaziam sozinhas conforme o trabalho anda — as
  * "smart views" do Close e as abas salvas do HubSpot. Nenhuma é guardada: são
- * perguntas fixas que o comercial faz todo dia, e cada uma mostra quantos leads
- * responde.
+ * perguntas fixas que o comercial faz todo dia.
  *
  * A LINHA DO TEMPO ESTÁ NELAS (30/12/2026): Em venda até a DPP, Repescagem nos 10
  * dias seguintes, Histórico depois. As duas últimas só aparecem para quem faz a
  * repescagem e para a gestão. INCOMPLETOS são os leads que não andam: sem DPP não
  * há prazo nem fim, sem vendedor não aparecem na lista de ninguém.
+ *
+ * "Para hoje" deixou de ser uma visão e virou a primeira ABA, ao lado dos meses.
  */
 type Visao =
-  | 'hoje'
   | 'venda'
   | 'recorrentes'
-  | 'sem_passo'
   | 'urgentes'
   | 'atencao'
   | 'repescagem'
@@ -60,50 +59,18 @@ type Visao =
 type Coluna = 'familia' | 'prazo' | 'proximo' | 'ultimo' | 'entrada' | 'encerrado'
 type Ordem = { coluna: Coluna; direcao: 'asc' | 'desc' }
 
-/**
- * "PARA HOJE" É A PRIMEIRA VISÃO, e a que abre (01/12/2026): a fila de hoje saiu
- * do Início e mora aqui, em grupos (`FilaDeHoje`) — o vendedor dá uma lida na
- * tela inicial e vem para os leads.
- */
 const VISOES: {
   id: Visao
   rotulo: string
-  filtro: (l: Lead, hoje: string) => boolean
+  filtro: (l: Lead) => boolean
   ordem: Ordem
   /** Só para quem vê a repescagem. */
   daRepescagem?: true
 }[] = [
   {
-    id: 'hoje',
-    rotulo: 'Para hoje',
-    filtro: (l, hoje) => grupoDoHoje(l, hoje) !== null,
-    ordem: { coluna: 'prazo', direcao: 'asc' },
-  },
-  {
     id: 'venda',
     rotulo: 'Em venda',
     filtro: (l) => l.fase === 'venda',
-    ordem: { coluna: 'prazo', direcao: 'asc' },
-  },
-  {
-    // Quem sai primeiro da lista em cima.
-    id: 'repescagem',
-    rotulo: 'Repescagem',
-    filtro: (l) => l.fase === 'repescagem',
-    ordem: { coluna: 'prazo', direcao: 'asc' },
-    daRepescagem: true,
-  },
-  {
-    id: 'recorrentes',
-    rotulo: 'Recorrentes',
-    filtro: (l) => emTrabalho(l) && l.lembreteVencido,
-    ordem: { coluna: 'prazo', direcao: 'asc' },
-  },
-  {
-    id: 'sem_passo',
-    rotulo: 'Sem próximo passo',
-    // O lembrete de 10 dias também é próximo passo (01/12/2026).
-    filtro: (l) => emTrabalho(l) && !l.proximoRetornoEm && !l.proximoLembreteEm,
     ordem: { coluna: 'prazo', direcao: 'asc' },
   },
   {
@@ -119,19 +86,24 @@ const VISOES: {
     ordem: { coluna: 'prazo', direcao: 'asc' },
   },
   {
+    id: 'recorrentes',
+    rotulo: 'Recorrentes',
+    filtro: (l) => emTrabalho(l) && l.lembreteVencido,
+    ordem: { coluna: 'prazo', direcao: 'asc' },
+  },
+  {
+    // Quem sai primeiro da lista em cima.
+    id: 'repescagem',
+    rotulo: 'Repescagem',
+    filtro: (l) => l.fase === 'repescagem',
+    ordem: { coluna: 'prazo', direcao: 'asc' },
+    daRepescagem: true,
+  },
+  {
     id: 'incompletos',
     rotulo: 'Incompletos',
     filtro: incompleto,
     ordem: { coluna: 'entrada', direcao: 'desc' },
-  },
-  {
-    // A repescagem acabou sem fechar: fora da lista de todos, à mão para conferir
-    // e encerrar. O que saiu por último em cima.
-    id: 'historico',
-    rotulo: 'Histórico',
-    filtro: noHistorico,
-    ordem: { coluna: 'prazo', direcao: 'desc' },
-    daRepescagem: true,
   },
   {
     id: 'fechados',
@@ -145,12 +117,22 @@ const VISOES: {
     filtro: (l) => l.situacao === 'perdido',
     ordem: { coluna: 'encerrado', direcao: 'desc' },
   },
-  { id: 'todos', rotulo: 'Todos', filtro: () => true, ordem: { coluna: 'entrada', direcao: 'desc' } },
+  {
+    // A repescagem acabou sem fechar: fora da lista de todos, à mão para conferir
+    // e encerrar. O que saiu por último em cima.
+    id: 'historico',
+    rotulo: 'Histórico',
+    filtro: noHistorico,
+    ordem: { coluna: 'prazo', direcao: 'desc' },
+    daRepescagem: true,
+  },
+  { id: 'todos', rotulo: 'Todos os leads', filtro: () => true, ordem: { coluna: 'entrada', direcao: 'desc' } },
 ]
 
 const SEM_VENDEDOR = 'sem-vendedor'
-/** O título do mês atravessa a tabela inteira, com ou sem a coluna do vendedor. */
+/** O nome do mês atravessa a tabela inteira, com ou sem a coluna do vendedor. */
 const COLUNAS = 9
+const POR_VEZ = 50
 
 /** Nulo vai sempre para o fim, nos dois sentidos — "sem retorno" não é "o mais cedo". */
 function comparar(a: string | null, b: string | null, direcao: 'asc' | 'desc'): number {
@@ -178,22 +160,29 @@ function valorDaColuna(l: Lead, c: Coluna): string | null {
 }
 
 /**
- * A PÁGINA DE LEADS: a planilha "PAINEL DE VENDAS" inteira, como tabela de CRM
- * — visões em cima, filtros, colunas que ordenam, e a ficha na gaveta ao lado
- * quando se toca numa linha.
+ * A PÁGINA DE LEADS, organizada como a planilha "PAINEL DE VENDAS" (30/12/2026,
+ * pedido do gestor): em cima, as ABAS — "Para hoje", que é a fila do dia, e um mês
+ * de DPP por aba —; dentro de um mês, o placar dele, as visões e a tabela, com
+ * colunas que ordenam e a ficha na gaveta ao lado.
  *
- * DIVIDIDA PELO MÊS DA DPP (16/12/2026), como as abas da planilha: cada mês abre
- * e fecha, e o título dele já diz o placar. A ordem das colunas vale DENTRO do
- * mês, e a paginação saiu — quem encurta a lista agora é o mês fechado.
+ * O endereço diz tudo: `?visao=` e `?mes=`. Sem visão, é a fila de hoje.
  *
- * No celular a tabela vira a lista de cartões da
- * fila, porque oito colunas não cabem em 375px.
+ * OS NÚMEROS DAS VISÕES SÃO DA GESTÃO: para quem vende, "143 em venda" ao lado da
+ * fila só assusta — o número que importa é o de hoje.
+ *
+ * No celular a tabela vira a lista de cartões da fila, porque oito colunas não
+ * cabem em 375px.
  */
 export function LeadsDoCrm() {
-  const { visiveis, veRepescagem, carregando, escopo, hoje, comercial, leadAberto, abrirLead, registrarContato } = useCrm()
+  const { visiveis, trabalho, veRepescagem, carregando, escopo, hoje, comercial, leadAberto, abrirLead, registrarContato } =
+    useCrm()
+  const comNumeros = useTelas().has('equipe')
   const [params, setParams] = useSearchParams()
   const daUrl = VISOES.find((v) => v.id === params.get('visao'))
-  const visao = daUrl && (veRepescagem || !daUrl.daRepescagem) ? daUrl : VISOES[0]!
+  // Nula = a fila de hoje.
+  const visao = daUrl && (veRepescagem || !daUrl.daRepescagem) ? daUrl : null
+  const mes = visao ? params.get('mes') : null
+  const grupo = visao ? null : (GRUPOS_DO_DIA.find((g) => g.id === params.get('grupo'))?.id ?? null)
 
   const [busca, setBusca] = useState('')
   const [maternidades, setMaternidades] = useState<string[]>([])
@@ -201,14 +190,14 @@ export function LeadsDoCrm() {
   const [prioridades, setPrioridades] = useState<string[]>([])
   const [vendedores, setVendedores] = useState<string[]>([])
   const [ordemEscolhida, setOrdemEscolhida] = useState<Ordem | null>(null)
-  // O que a pessoa abriu ou fechou à mão; o resto segue a regra de nascença.
-  const [mesesTrocados, setMesesTrocados] = useState<Record<string, boolean>>({})
-  const [mesesInteiros, setMesesInteiros] = useState<string[]>([])
+  const [quantos, setQuantos] = useState(POR_VEZ)
+  const topo = useRef<HTMLDivElement>(null)
 
-  const ordem = ordemEscolhida ?? visao.ordem
+  // Num mês escolhido, "Todos" é a aba da planilha: pela data provável.
+  const ordemDaVisao: Ordem =
+    visao && !(visao.id === 'todos' && mes) ? visao.ordem : { coluna: 'prazo', direcao: 'asc' }
+  const ordem = ordemEscolhida ?? ordemDaVisao
   const comVendedor = escopo === 'equipe'
-  const emVenda = visiveis.filter((l) => l.fase === 'venda').length
-  const naRepescagem = visiveis.filter((l) => l.fase === 'repescagem').length
 
   const siglas = useMemo(() => [...new Set(visiveis.map((l) => l.maternidadeSigla ?? '—'))].sort(), [visiveis])
   const opcoesDeVendedor = useMemo(
@@ -235,49 +224,66 @@ export function LeadsDoCrm() {
         (!comVendedor || vendedores.length === 0 || (l.donos.length === 0 ? [SEM_VENDEDOR] : l.donos).some((d) => vendedores.includes(d))),
     )
   }, [visiveis, busca, maternidades, origens, prioridades, vendedores, comVendedor])
+  const filtrando =
+    busca.trim() !== '' || maternidades.length + origens.length + prioridades.length + vendedores.length > 0
 
+  // AS ABAS saem da carteira inteira, e não do que está filtrado: uma aba que some
+  // enquanto se busca tiraria o chão de quem está trocando de mês.
+  const meses = useMemo(() => {
+    const m = agruparPorMes(visiveis).map((g) => g.mes)
+    if (mes && !m.includes(mes)) m.push(mes)
+    return m
+  }, [visiveis, mes])
+  const contagemPorMes = useMemo(() => {
+    const daLista = visao ? filtrados.filter(visao.filtro) : filtrados.filter(emTrabalho)
+    return new Map(agruparPorMes(daLista).map((g) => [g.mes, g.leads.length]))
+  }, [filtrados, visao])
+  const resumos = useMemo(() => resumosPorMes(filtrados), [filtrados])
+
+  const doMes = useMemo(() => (mes ? filtrados.filter((l) => mesDoLead(l) === mes) : filtrados), [filtrados, mes])
   const linhas = useMemo(
     () =>
-      filtrados
-        .filter((l) => visao.filtro(l, hoje))
-        .sort(
-          (a, b) =>
-            comparar(valorDaColuna(a, ordem.coluna), valorDaColuna(b, ordem.coluna), ordem.direcao) ||
-            comparar(a.prazoVenda, b.prazoVenda, 'asc') ||
-            a.id.localeCompare(b.id),
-        ),
-    [filtrados, visao, ordem, hoje],
+      visao === null
+        ? []
+        : doMes
+            .filter(visao.filtro)
+            .sort(
+              (a, b) =>
+                comparar(valorDaColuna(a, ordem.coluna), valorDaColuna(b, ordem.coluna), ordem.direcao) ||
+                comparar(a.prazoVenda, b.prazoVenda, 'asc') ||
+                a.id.localeCompare(b.id),
+            ),
+    [doMes, visao, ordem],
   )
+  const mostradas = linhas.slice(0, quantos)
+  // Com todos os meses juntos e em ordem de data, o nome do mês marca onde cada um começa.
+  const comNomeDoMes = mes === null && ordem.coluna === 'prazo'
 
-  // O mês mais próximo em cima; nos encerrados (e com o prazo invertido), o mais recente.
-  const mesesDesc = ordem.direcao === 'desc' && (ordem.coluna === 'prazo' || ordem.coluna === 'encerrado')
-  const meses = useMemo(
-    () => agruparPorMes(visao.id === 'hoje' ? filaSemCombinados(linhas, hoje) : linhas, mesesDesc ? 'desc' : 'asc'),
-    [linhas, visao, hoje, mesesDesc],
-  )
-  const resumos = useMemo(() => resumosPorMes(filtrados), [filtrados])
-  const nascemAbertos = useMemo(() => mesesQueNascemAbertos(meses, hoje), [meses, hoje])
-  // Quem busca ou filtra quer ver o que achou, e não meses fechados com um número.
-  const procurando =
-    busca.trim() !== '' || maternidades.length + origens.length + prioridades.length + vendedores.length > 0
-  const mesAberto = (mes: string) => mesesTrocados[mes] ?? (procurando || nascemAbertos.has(mes))
-  const alternarMes = (mes: string) => setMesesTrocados((antes) => ({ ...antes, [mes]: !mesAberto(mes) }))
-  const doMes = (mes: string, leads: Lead[]) => (mesesInteiros.includes(mes) ? leads : leads.slice(0, LEADS_POR_MES))
-  const mostrarInteiro = (mes: string) => setMesesInteiros((antes) => [...antes, mes])
-
-  function trocarVisao(id: Visao) {
+  function irPara(destino: { visao: Visao | null; mes?: string | null; grupo?: GrupoDoDia | null }) {
     setOrdemEscolhida(null)
-    setMesesTrocados({})
-    setMesesInteiros([])
+    setQuantos(POR_VEZ)
     setParams(
       (antes) => {
         const p = new URLSearchParams(antes)
-        if (id === VISOES[0]!.id) p.delete('visao')
-        else p.set('visao', id)
+        for (const [chave, valor] of Object.entries({ visao: destino.visao, mes: destino.mes, grupo: destino.grupo })) {
+          if (valor) p.set(chave, valor)
+          else p.delete(chave)
+        }
         return p
       },
       { replace: true },
     )
+    // Com a lista rolada, a lista nova começa do começo — e com as abas ainda à vista.
+    const pagina = topo.current?.closest('main')
+    if (topo.current && pagina && topo.current.getBoundingClientRect().top < pagina.getBoundingClientRect().top) {
+      topo.current.scrollIntoView()
+    }
+  }
+
+  /** Trocar de mês mantém a visão; vindo da fila de hoje, abre o que ainda se vende nele. */
+  function escolherMes(m: string | null) {
+    const haEmVenda = visiveis.some((l) => l.fase === 'venda' && (m === null || mesDoLead(l) === m))
+    irPara({ visao: visao?.id ?? (haEmVenda ? 'venda' : 'todos'), mes: m })
   }
 
   function ordenarPor(coluna: Coluna) {
@@ -288,65 +294,70 @@ export function LeadsDoCrm() {
     )
   }
 
-  // Filtro ou busca nova: o que foi aberto e fechado à mão valia para a lista de antes.
   const mudarFiltro =
     <T,>(f: (v: T) => void) =>
     (v: T) => {
       f(v)
-      setMesesTrocados({})
+      setQuantos(POR_VEZ)
     }
+
+  const paraHoje = contar(filtrados, trabalho.aFazer)
 
   return (
     <div className="mx-auto w-full max-w-[90rem] px-4 py-6 md:px-8 md:py-8">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight md:text-[28px]">Leads</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {escopo === 'meus' ? 'Na sua carteira: ' : 'Da equipe: '}
-            {emVenda} em venda
-            {naRepescagem > 0 && ` · ${naRepescagem} na repescagem`}
-            {' · separados pelo mês da DPP'}
-          </p>
-        </div>
-      </header>
+      <h1 className="text-2xl font-extrabold tracking-tight md:text-[28px]">Leads</h1>
 
-      {/* As visões, como abas com contagem. Rolam de lado no celular; no computador,
-          a que não couber desce para a segunda linha — escondida, ninguém a acha. */}
-      <div className="-mx-4 mt-5 overflow-x-auto px-4 md:mx-0 md:px-0">
-        <div role="tablist" aria-label="Visões dos leads" className="flex min-w-max border-b border-border md:min-w-0 md:flex-wrap">
-          {VISOES.filter((v) => veRepescagem || !v.daRepescagem).map((v) => {
-            const n = filtrados.filter((l) => v.filtro(l, hoje)).length
-            const ativa = v.id === visao.id
-            return (
-              <button
-                key={v.id}
-                type="button"
-                role="tab"
-                aria-selected={ativa}
-                onClick={() => trocarVisao(v.id)}
-                className={clsx(
-                  '-mb-px flex min-h-11 items-center gap-1.5 border-b-2 px-2.5 text-sm whitespace-nowrap transition-colors',
-                  ativa
-                    ? 'border-marca font-bold text-foreground'
-                    : 'border-transparent font-medium text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {v.rotulo}
-                <span
-                  className={clsx(
-                    'rounded-md px-1.5 text-[11px] font-bold tabular-nums',
-                    ativa ? 'bg-marca text-white' : 'bg-muted text-muted-foreground',
-                  )}
-                >
-                  {n}
-                </span>
-              </button>
-            )
-          })}
+      <div ref={topo} />
+      <AbasDeMes
+        meses={meses}
+        mes={mes}
+        mesDeAgora={hoje.slice(0, 7)}
+        naFilaDeHoje={visao === null}
+        paraHoje={paraHoje.total}
+        contagem={comNumeros ? contagemPorMes : null}
+        onHoje={() => irPara({ visao: null })}
+        onMes={escolherMes}
+      />
+
+      {mes && <PlacarDoMes mes={mes} resumo={resumos.get(mes)} />}
+
+      {/* O recorte dentro da aba: os três grupos do dia, ou as visões do mês. */}
+      <div className="-mx-4 mt-3 overflow-x-auto px-4 md:mx-0 md:px-0">
+        <div role="group" aria-label={visao ? 'Visões dos leads' : 'Grupos de hoje'} className="flex min-w-max gap-1.5 md:min-w-0 md:flex-wrap">
+          {visao === null
+            ? [
+                <Pastilha key="tudo" ativa={grupo === null} onClick={() => irPara({ visao: null })}>
+                  Tudo de hoje
+                </Pastilha>,
+                ...GRUPOS_DO_DIA.filter((g) => paraHoje[g.id] > 0 || grupo === g.id).map((g) => (
+                  <Pastilha
+                    key={g.id}
+                    ativa={grupo === g.id}
+                    numero={paraHoje[g.id]}
+                    onClick={() => irPara({ visao: null, grupo: g.id })}
+                  >
+                    {g.varios[0]?.toUpperCase() + g.varios.slice(1)}
+                  </Pastilha>
+                )),
+              ]
+            : VISOES.filter((v) => veRepescagem || !v.daRepescagem)
+                .map((v) => ({ ...v, n: doMes.filter(v.filtro).length }))
+                // Visão vazia só ocupa lugar: ficam as que têm lead, a aberta e a primeira.
+                .filter((v) => v.n > 0 || v.id === visao.id || v.id === 'venda')
+                .map((v) => (
+                  <Pastilha
+                    key={v.id}
+                    ativa={v.id === visao.id}
+                    numero={comNumeros ? v.n : 0}
+                    onClick={() => irPara({ visao: v.id, mes })}
+                  >
+                    {v.rotulo}
+                  </Pastilha>
+                ))}
         </div>
       </div>
 
-      <div className="mt-4">
+      <div className="mt-3">
         <FiltrosDeBusca
           busca={busca}
           onBuscar={mudarFiltro(setBusca)}
@@ -389,91 +400,72 @@ export function LeadsDoCrm() {
         />
       </div>
 
-      {visao.id === 'historico' && linhas.length > 0 && (
+      {visao?.id === 'historico' && linhas.length > 0 && (
         <p className="mt-4 text-sm text-muted-foreground">
           Os {DIAS_DE_REPESCAGEM} dias de repescagem acabaram sem fechar, e eles saíram da lista de todos. Se a data
           mudou, corrija a DPP na ficha e o lead volta; se já nasceu ou não fechou, marque como perdido.
         </p>
       )}
-      {visao.id === 'incompletos' && linhas.length > 0 && (
+      {visao?.id === 'incompletos' && linhas.length > 0 && (
         <p className="mt-4 text-sm text-muted-foreground">
-          Falta a DPP ou quem atende. Sem DPP o lead não tem prazo nem fim; sem ninguém com ele, não aparece na lista
-          de nenhum vendedor. Abra a ficha e complete.
+          Falta a DPP, falta quem atende, ou a DPP está a mais de dez meses — quase sempre erro de digitação. Sem isso o
+          lead não entra direito na fila de ninguém. Abra a ficha e complete.
         </p>
       )}
 
       {carregando ? (
         <p className="py-16 text-center text-sm text-muted-foreground">Carregando os leads…</p>
-      ) : visao.id === 'hoje' ? (
+      ) : visao === null ? (
         <FilaDeHoje
           leads={filtrados}
+          trabalho={trabalho}
+          grupo={grupo}
           hoje={hoje}
           mostrarVendedor={comVendedor}
           leadAberto={leadAberto}
-          resumos={resumos}
-          mesAberto={mesAberto}
-          onAlternarMes={alternarMes}
+          filtrando={filtrando}
           onAbrir={(id) => abrirLead(id)}
           onContato={(l) => registrarContato(l)}
+          onVerTodos={() => irPara({ visao: !veRepescagem || visiveis.some((l) => l.fase === 'venda') ? 'venda' : 'repescagem' })}
         />
       ) : linhas.length === 0 ? (
         <div className="mt-4 rounded-painel border border-dashed border-border px-6 py-14 text-center">
-          <p className="font-bold">Nenhum lead nesta visão.</p>
+          <p className="font-bold">
+            Nenhum lead em “{visao.rotulo}”{mes ? ` em ${nomeDoMes(mes).toLowerCase()}` : ''}.
+          </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            {visiveis.length === 0 ? 'A carteira está vazia — comece em “Novo lead”.' : 'Troque a visão ou limpe os filtros.'}
+            {visiveis.length === 0 ? 'A carteira está vazia — comece em “Novo lead”.' : 'Troque a visão, o mês ou limpe os filtros.'}
           </p>
         </div>
       ) : (
         <>
           {/* O CELULAR: a lista de cartões. */}
-          <div className="mt-4 space-y-3 md:hidden">
-            {meses.map((m) => {
-              const aberto = mesAberto(m.mes)
-              const mostrados = doMes(m.mes, m.leads)
-              return (
-                <section key={m.mes} className="overflow-hidden rounded-painel border border-border bg-card">
-                  <h2>
-                    <CabecaDoMes
-                      mes={m.mes}
-                      leads={m.leads}
-                      resumo={resumos.get(m.mes)}
-                      aberto={aberto}
-                      onAlternar={() => alternarMes(m.mes)}
-                    />
-                  </h2>
-                  {aberto && (
-                    <ul className="divide-y divide-border border-t border-border">
-                      {mostrados.map((l) => (
-                        <LinhaDoLead
-                          key={l.id}
-                          lead={l}
-                          hoje={hoje}
-                          mostrarVendedor={comVendedor}
-                          selecionado={leadAberto === l.id}
-                          onAbrir={() => abrirLead(l.id)}
-                          onContato={() => registrarContato(l)}
-                        />
-                      ))}
-                      {mostrados.length < m.leads.length && (
-                        <li>
-                          <MostrarOResto
-                            faltam={m.leads.length - mostrados.length}
-                            onMostrar={() => mostrarInteiro(m.mes)}
-                          />
-                        </li>
-                      )}
-                    </ul>
-                  )}
-                </section>
-              )
-            })}
-          </div>
+          <ul className="mt-4 divide-y divide-border overflow-hidden rounded-painel border border-border bg-card md:hidden">
+            {mostradas.map((l, i) => (
+              <Fragment key={l.id}>
+                {comNomeDoMes && mesNovo(mostradas, i) && (
+                  <li className="bg-marca-suave/60 px-4 py-2 text-sm font-extrabold">{nomeDoMes(mesDoLead(l))}</li>
+                )}
+                <LinhaDoLead
+                  lead={l}
+                  hoje={hoje}
+                  mostrarVendedor={comVendedor}
+                  selecionado={leadAberto === l.id}
+                  onAbrir={() => abrirLead(l.id)}
+                  onContato={() => registrarContato(l)}
+                />
+              </Fragment>
+            ))}
+          </ul>
 
           {/* O COMPUTADOR: a tabela. */}
           <div className="mt-4 hidden overflow-hidden rounded-painel border border-border bg-card shadow-cartao md:block">
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-sm">
-                <caption className="sr-only">Leads da visão {visao.rotulo}, ordenáveis pelas colunas</caption>
+                <caption className="sr-only">
+                  Leads da visão {visao.rotulo}
+                  {mes ? `, ${nomeDoMes(mes)}` : ''}, ordenáveis pelas colunas
+                </caption>
                 <thead>
                   <tr className="border-b border-border bg-muted/50 text-left text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
                     <Cabeca coluna="familia" rotulo="Família" ordem={ordem} onOrdenar={ordenarPor} className="pl-4" />
@@ -505,58 +497,76 @@ export function LeadsDoCrm() {
                     </th>
                   </tr>
                 </thead>
-                {meses.map((m) => {
-                  const aberto = mesAberto(m.mes)
-                  const mostrados = doMes(m.mes, m.leads)
-                  return (
-                    <Fragment key={m.mes}>
-                      <tbody className="border-b border-border last:border-b-0">
-                        <tr>
-                          <th colSpan={COLUNAS} scope="rowgroup" className="p-0">
-                            <CabecaDoMes
-                              mes={m.mes}
-                              leads={m.leads}
-                              resumo={resumos.get(m.mes)}
-                              aberto={aberto}
-                              onAlternar={() => alternarMes(m.mes)}
-                            />
+                <tbody>
+                  {mostradas.map((l, i) => (
+                    <Fragment key={l.id}>
+                      {comNomeDoMes && mesNovo(mostradas, i) && (
+                        <tr className="border-b border-border">
+                          <th colSpan={COLUNAS} scope="rowgroup" className="bg-marca-suave/60 px-4 py-2 text-left text-sm font-extrabold">
+                            {nomeDoMes(mesDoLead(l))}
                           </th>
                         </tr>
-                      </tbody>
-                      {aberto && (
-                        <tbody className="border-b border-border last:border-b-0">
-                          {mostrados.map((l) => (
-                            <LinhaDaTabela
-                              key={l.id}
-                              lead={l}
-                              hoje={hoje}
-                              comVendedor={comVendedor}
-                              selecionada={leadAberto === l.id}
-                              onAbrir={() => abrirLead(l.id)}
-                              onContato={() => registrarContato(l)}
-                            />
-                          ))}
-                          {mostrados.length < m.leads.length && (
-                            <tr>
-                              <td colSpan={COLUNAS} className="p-0">
-                                <MostrarOResto
-                                  faltam={m.leads.length - mostrados.length}
-                                  onMostrar={() => mostrarInteiro(m.mes)}
-                                />
-                              </td>
-                            </tr>
-                          )}
-                        </tbody>
                       )}
+                      <LinhaDaTabela
+                        lead={l}
+                        hoje={hoje}
+                        comVendedor={comVendedor}
+                        selecionada={leadAberto === l.id}
+                        onAbrir={() => abrirLead(l.id)}
+                        onContato={() => registrarContato(l)}
+                      />
                     </Fragment>
-                  )
-                })}
+                  ))}
+                </tbody>
               </table>
             </div>
           </div>
+          {mostradas.length < linhas.length && (
+            <button
+              type="button"
+              onClick={() => setQuantos((n) => n + POR_VEZ)}
+              className="mt-3 min-h-11 w-full rounded-painel border border-border bg-card px-4 text-sm font-semibold text-marca hover:bg-marca-suave/50"
+            >
+              Mostrar mais {Math.min(POR_VEZ, linhas.length - mostradas.length)}
+            </button>
+          )}
         </>
       )}
     </div>
+  )
+}
+
+function mesNovo(leads: Lead[], i: number): boolean {
+  const [antes, este] = [leads[i - 1], leads[i]]
+  return este !== undefined && (antes === undefined || mesDoLead(antes) !== mesDoLead(este))
+}
+
+function Pastilha({
+  ativa,
+  numero = 0,
+  onClick,
+  children,
+}: {
+  ativa: boolean
+  numero?: number
+  onClick: () => void
+  children: string
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={ativa}
+      onClick={onClick}
+      className={clsx(
+        'inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 text-sm whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-marca/40 md:min-h-9',
+        ativa
+          ? 'border-marca bg-marca-suave font-bold text-marca'
+          : 'border-border bg-card font-medium text-muted-foreground hover:text-foreground',
+      )}
+    >
+      {children}
+      {numero > 0 && <span className="text-xs font-bold tabular-nums opacity-80">{numero}</span>}
+    </button>
   )
 }
 
@@ -653,7 +663,9 @@ function LinhaDaTabela({
         {/* Até a DPP, o que corre é o prazo da venda; depois dela, há quanto tempo passou. */}
         {aberto && lead.dpp && (
           <span className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-            {lead.dpp < hoje ? (
+            {noHistorico(lead) ? (
+              'fora da lista'
+            ) : lead.dpp < hoje ? (
               [distanciaDaDpp(lead.dpp, hoje), textoDaSaida(lead)].filter(Boolean).join(' · ')
             ) : (
               <>
@@ -670,12 +682,8 @@ function LinhaDaTabela({
       <td className="px-3 py-2.5 whitespace-nowrap">
         {!aberto || (noHistorico(lead) && !lead.proximoRetornoEm) ? (
           <span className="text-muted-foreground">—</span>
-        ) : lead.proximoRetornoEm ? (
-          <PilulaRetorno quando={lead.proximoRetornoEm} hoje={hoje} />
-        ) : lead.proximoLembreteEm ? (
-          <PilulaLembrete lead={lead} hoje={hoje} />
         ) : (
-          <span className="text-xs font-semibold text-atencao-tinta">Sem próximo passo</span>
+          <PilulaProximoPasso lead={lead} hoje={hoje} />
         )}
       </td>
       <td className="hidden px-3 py-2.5 whitespace-nowrap text-muted-foreground lg:table-cell">

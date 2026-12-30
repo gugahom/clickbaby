@@ -18,6 +18,7 @@ import {
   telefoneLegivel,
   type Lead,
 } from '../lib/leads'
+import { DIAS_ENTRE_CONTATOS_DA_REPESCAGEM } from '../lib/hoje'
 import { AtividadeDoLead } from './AtividadeDoLead'
 import { ContatoNoGoogle } from './ContatoNoGoogle'
 import { DaPlanilha } from './DaPlanilha'
@@ -27,7 +28,7 @@ import { Link } from 'react-router'
 import { useCasoEditavel } from '@/features/calendario/api/useCalendario'
 import { emBrasilia } from '@/features/calendario/lib/datas'
 import { DialogoLead } from './DialogoLead'
-import { ContagemDoPrazo, DataProvavel, PilulaLembrete, PilulaPrioridade, PilulaRetorno, PilulaSituacao } from './Pilulas'
+import { ContagemDoPrazo, DataProvavel, PilulaLembrete, PilulaProximoPasso, PilulaPrioridade, PilulaRetorno, PilulaSituacao } from './Pilulas'
 import { ReguaDoPrazo } from './ReguaDoPrazo'
 
 type Gesto = 'retorno' | 'passar' | 'perdido' | 'ganho' | 'reabrir' | 'editar'
@@ -297,6 +298,24 @@ function ProximoPasso({ lead, hoje, onAgendar }: { lead: Lead; hoje: string; onA
         <p className="min-w-0 flex-1 text-sm">
           <span className="font-bold">Fora da lista.</span> A repescagem terminou sem fechar. Marcar um retorno, ou
           corrigir a DPP, traz o lead de volta.
+        </p>
+        <button
+          type="button"
+          onClick={onAgendar}
+          className="min-h-10 rounded-full border border-border bg-card px-3.5 text-sm font-semibold hover:bg-muted"
+        >
+          Agendar retorno
+        </button>
+      </div>
+    )
+  }
+  if (!lead.proximoRetornoEm && lead.fase === 'repescagem' && lead.contatosNaRepescagem > 0) {
+    return (
+      <div className="flex flex-wrap items-center gap-3 rounded-cartao border border-border bg-muted/60 px-4 py-3">
+        <PilulaProximoPasso lead={lead} hoje={hoje} />
+        <p className="min-w-0 flex-1 text-sm">
+          Sem retorno marcado: na repescagem o lead volta à fila {DIAS_ENTRE_CONTATOS_DA_REPESCAGEM} dias depois do último
+          contato.
         </p>
         <button
           type="button"

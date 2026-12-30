@@ -39,6 +39,14 @@ export function nomeDoMes(mes: string): string {
   return `${MESES[Number(m) - 1] ?? m} de ${ano}`
 }
 
+/** 'Jan', e com o ano quando não é o de agora: 'Jan 27'. */
+export function nomeCurtoDoMes(mes: string, mesDeAgora: string): string {
+  if (mes === SEM_DPP) return 'Sem DPP'
+  const [ano = '', m] = mes.split('-')
+  const curto = MESES[Number(m) - 1]?.slice(0, 3) ?? mes
+  return ano === mesDeAgora.slice(0, 4) ? curto : `${curto} ${ano.slice(2)}`
+}
+
 /** Agrupa sem mexer na ordem de dentro do mês. Quem não tem DPP fica no fim, nos dois sentidos. */
 export function agruparPorMes(leads: Lead[], direcao: 'asc' | 'desc' = 'asc'): MesDeLeads[] {
   const grupos = new Map<string, Lead[]>()
@@ -79,19 +87,4 @@ export function resumosPorMes(leads: Lead[]): Map<string, ResumoDoMes> {
       },
     ]),
   )
-}
-
-/**
- * OS MESES QUE NASCEM ABERTOS: o de agora e os que têm lead urgente ou na
- * repescagem — no fim de dezembro quem vence é a DPP do começo de janeiro, e no
- * começo de janeiro a repescagem ainda é das DPPs de dezembro. Sem nenhum desses, o
- * primeiro da lista, para a tela nunca abrir toda fechada.
- */
-export function mesesQueNascemAbertos(meses: MesDeLeads[], hoje: string): Set<string> {
-  const abertos = meses
-    .filter((m) => m.mes === hoje.slice(0, 7) || m.leads.some((l) => l.prioridade === 'urgente' || l.fase === 'repescagem'))
-    .map((m) => m.mes)
-  const primeiro = meses[0]
-  if (abertos.length === 0 && primeiro) abertos.push(primeiro.mes)
-  return new Set(abertos)
 }
