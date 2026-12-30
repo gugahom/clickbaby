@@ -1291,7 +1291,16 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
   gestor: "olhar na televisão e já ver em qual computador foram importadas as fotos" — o mesmo
   parto chegava a ser importado duas vezes no mesmo PC): monitor + "pc-1" dentro da pílula da
   etapa, na fita completa e no resumo do modo TV (`PcDaEtapa`, em `TrilhasDoCaso.tsx`), só
-  leitura — anotar continua na linha da etapa,
+  leitura — anotar continua na linha da etapa.
+  **O QUE JÁ FOI EDITADO E O QUE FALTA** (30/12/2026, pedido do gestor: "não mostrou que já foi
+  feito", e o mesmo parto foi importado e editado duas vezes). O resumo do modo TV mostrava UMA
+  etapa por faixa: com o parto editado e o B+F por fazer aparecia só "Foto" pendente, e antes de o
+  fechamento concluir aparecia "Edição · feito". Agora, em edição e reels, o pronto vem em verde
+  com o PC ("✓ Foto Parto pc-3") e a rodada que falta em AMARELO SÓLIDO com relógio ("B+F",
+  `PilulaFalta`, token `--falta`) — nas duas visões do card. A rodada 2 só nasce no banco quando o
+  fechamento conclui; até lá a tela a ANTECIPA (`rodadasPorVir`, em `lib/faixas.ts`): parto já
+  editado e fechamento em aberto = falta o B+F, e o contador diz 1/2. Fechamento dispensado não
+  promete nada. Atribuída ou em andamento não é amarela: já tem dona. As etapas também se podem
   **dispensar** (não vai acontecer) e **acrescentar** fora do pacote — inclusive
   `encontro_irmaos`, `saida_uti` e `alta`, que nenhum pacote traz de fábrica.
   **A RENDIÇÃO SE TIRA** (21/09/2026, pedido do gestor). O menu da etapa ganha "Tirar

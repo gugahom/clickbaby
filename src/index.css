@@ -85,6 +85,9 @@
   --color-concluido-tinta: var(--concluido-tinta);
   --color-andamento-tinta: var(--andamento-tinta);
   --color-atencao-tinta: var(--atencao-tinta);
+  /* A edição que FALTA (banho e fechamento) — ver `--falta`. */
+  --color-falta: var(--falta);
+  --color-falta-tinta: var(--falta-tinta);
   --color-rascunho: var(--rascunho);
   --color-rascunho-cheio: var(--rascunho-cheio);
   --color-rascunho-fundo: var(--rascunho-fundo);
@@ -244,6 +247,12 @@
      Então o texto ganha valor próprio: mesma matiz, L de 0.45. A cor CHEIA
      (ponto, borda, barra) continua sendo a de cima — são usos diferentes e
      não precisam do mesmo valor. */
+  /* FALTA EDITAR O B+F (30/12/2026): amarelo SÓLIDO com tinta escura, igual nos
+     dois temas. Cheio para se ler na TV da sala, e para não se confundir com a
+     pausada, que é o âmbar claro. */
+  --falta: oklch(0.87 0.16 92);
+  --falta-tinta: oklch(0.32 0.06 75);
+
   --concluido-tinta: oklch(0.45 0.15 152);
   --andamento-tinta: oklch(0.45 0.16 248);
   --atencao-tinta: oklch(0.45 0.13 68);
