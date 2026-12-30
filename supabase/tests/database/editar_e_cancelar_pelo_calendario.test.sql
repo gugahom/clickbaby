@@ -94,7 +94,7 @@ $$;
 select pg_temp.como('atendimento.ec@clickbaby.test');
 select throws_ok(
   $$ select public.editar_caso(pg_temp.caso('ANA'), 'Ana', null, pg_temp.pac('standard'), pg_temp.mat('HSC'), '2029-07-10 15:00-03') $$,
-  'P0001', 'Só a gestão, a coordenação, o comercial e o financeiro editam o caso.',
+  'P0001', 'Só a gestão, a coordenação, o financeiro e quem tem a tela Comercial editam o caso.',
   'E1: o atendimento vê e não edita'
 );
 select pg_temp.sair();

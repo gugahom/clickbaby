@@ -151,7 +151,9 @@ export function CalendarioPage({ extras = [], onAbrirExtra, semQuadro = false }:
         : rotuloDoDiaCompleto(escolhido)
 
   // QUEM PODE O QUÊ, num item — a mesma regra no detalhe e no arrastar.
-  const editavel = (i: ItemDoCalendario) => i.tipo === 'parto' && ehAdm
+  // Quem cria o caso também o edita (30/12/2026): o vendedor marca o parto e
+  // precisa corrigir a hora dele. Cancelar continua do atendimento e da gestão.
+  const editavel = (i: ItemDoCalendario) => i.tipo === 'parto' && (ehAdm || criaCaso)
   const reagendavel = (i: ItemDoCalendario) => i.etapaId !== null && !i.feito
   const podeArrastar = (i: ItemDoCalendario) =>
     i.tipo !== 'retorno' && ((editavel(i) && !i.feito && !i.encerrado) || reagendavel(i))

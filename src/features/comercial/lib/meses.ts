@@ -1,4 +1,4 @@
-import { ehVencido, emTrabalho, type Lead } from './leads'
+import { emTrabalho, noHistorico, type Lead } from './leads'
 
 /**
  * OS LEADS POR MÊS (16/12/2026, pedido do gestor: "viraram apenas uma lista
@@ -60,20 +60,20 @@ export function agruparPorMes(leads: Lead[], direcao: 'asc' | 'desc' = 'asc'): M
 export interface ResumoDoMes {
   total: number
   abertos: number
-  vencidos: number
+  noHistorico: number
   fecharam: number
   perdidos: number
 }
 
 /** O mês inteiro, qualquer que seja a visão aberta: quantos entraram, fecharam e se perderam. */
-export function resumosPorMes(leads: Lead[], hoje: string): Map<string, ResumoDoMes> {
+export function resumosPorMes(leads: Lead[]): Map<string, ResumoDoMes> {
   return new Map(
     agruparPorMes(leads).map(({ mes, leads: lista }) => [
       mes,
       {
         total: lista.length,
-        abertos: lista.filter((l) => emTrabalho(l, hoje)).length,
-        vencidos: lista.filter((l) => ehVencido(l, hoje)).length,
+        abertos: lista.filter((l) => emTrabalho(l)).length,
+        noHistorico: lista.filter(noHistorico).length,
         fecharam: lista.filter((l) => l.situacao === 'ganho').length,
         perdidos: lista.filter((l) => l.situacao === 'perdido').length,
       },
@@ -82,13 +82,14 @@ export function resumosPorMes(leads: Lead[], hoje: string): Map<string, ResumoDo
 }
 
 /**
- * OS MESES QUE NASCEM ABERTOS: o de agora e os que têm lead urgente — no fim
- * de dezembro, quem vence é a DPP do começo de janeiro. Sem nenhum desses, o
+ * OS MESES QUE NASCEM ABERTOS: o de agora e os que têm lead urgente ou na
+ * repescagem — no fim de dezembro quem vence é a DPP do começo de janeiro, e no
+ * começo de janeiro a repescagem ainda é das DPPs de dezembro. Sem nenhum desses, o
  * primeiro da lista, para a tela nunca abrir toda fechada.
  */
 export function mesesQueNascemAbertos(meses: MesDeLeads[], hoje: string): Set<string> {
   const abertos = meses
-    .filter((m) => m.mes === hoje.slice(0, 7) || m.leads.some((l) => l.prioridade === 'urgente'))
+    .filter((m) => m.mes === hoje.slice(0, 7) || m.leads.some((l) => l.prioridade === 'urgente' || l.fase === 'repescagem'))
     .map((m) => m.mes)
   const primeiro = meses[0]
   if (abertos.length === 0 && primeiro) abertos.push(primeiro.mes)

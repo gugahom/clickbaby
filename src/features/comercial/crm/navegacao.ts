@@ -4,6 +4,7 @@ import {
   IconeAlvo,
   IconeCalendario,
   IconeCasa,
+  IconeCheck,
   IconeCifrao,
   IconeConversa,
   IconeFunil,
@@ -41,6 +42,8 @@ export interface PaginaDoCrm {
   rotulo: string
   Icone: (props: { className?: string }) => ReactNode
   emBreve?: EmBreve
+  /** Só para a gestão (tela Equipe): o banco recusa os outros. */
+  soGestao?: true
 }
 
 export interface GrupoDoCrm {
@@ -158,6 +161,8 @@ export const GRUPOS_DO_CRM: GrupoDoCrm[] = [
       { id: 'configuracoes', rotulo: 'Distribuição', Icone: IconeAjustes },
       // A meta semanal em R$, de cada vendedor e do time (01/12/2026).
       { id: 'metas', rotulo: 'Metas', Icone: IconeAlvo },
+      // As vendas da repescagem no nome de outra pessoa (30/12/2026).
+      { id: 'conferir', rotulo: 'Conferir vendas', Icone: IconeCheck, soGestao: true },
       // A planilha PAINEL DE VENDAS para dentro do CRM (01/12/2026, fase A3).
       { id: 'importar', rotulo: 'Importar planilha', Icone: IconeImportar },
     ],
@@ -165,6 +170,10 @@ export const GRUPOS_DO_CRM: GrupoDoCrm[] = [
 ]
 
 export const PAGINAS_DO_CRM: PaginaDoCrm[] = GRUPOS_DO_CRM.flatMap((g) => g.paginas)
+
+export function paginaVisivel(p: PaginaDoCrm, gestao: boolean): boolean {
+  return !p.soGestao || gestao
+}
 
 export function caminhoDaPagina(p: Pick<PaginaDoCrm, 'id'>): string {
   return p.id ? `/comercial/${p.id}` : '/comercial'

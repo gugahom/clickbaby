@@ -9,9 +9,9 @@ import {
   ROTULO_ORIGEM,
   contatoSoNaPlanilha,
   diaDoInstante,
-  ehVencido,
   estaAberto,
   haQuantoTempo,
+  noHistorico,
   nomeDoLead,
   porPrazo,
   type Lead,
@@ -71,14 +71,14 @@ export function FunilDoCrm() {
         const lista = visiveis.filter(
           (l) =>
             l.situacao === e.id &&
-            // O vencido sai do funil como sai da fila: ele espera em Leads → Vencidos.
-            !ehVencido(l, hoje) &&
+            // Acabou a repescagem, sai do funil como sai da fila: espera em Leads → Histórico.
+            !noHistorico(l) &&
             (!e.doMes || (l.encerradoEm !== null && diaDoInstante(l.encerradoEm).slice(0, 7) === mes)),
         )
         lista.sort(e.doMes ? (a, b) => (b.encerradoEm ?? '').localeCompare(a.encerradoEm ?? '') : peloProximoPasso)
         return { etapa: e, leads: lista }
       }),
-    [visiveis, hoje, mes],
+    [visiveis, mes],
   )
 
   const leadArrastado = arrastando ? visiveis.find((l) => l.id === arrastando) : undefined
@@ -261,10 +261,10 @@ function CartaoDoFunil({
           </span>
           {comVendedor && (
             <span
-              title={lead.vendedorNome ?? 'Sem vendedor'}
+              title={lead.donoNome ?? 'Sem vendedor'}
               className="grid size-6 place-items-center rounded-full bg-marca-suave text-[9px] font-extrabold text-marca"
             >
-              {lead.vendedorNome ? iniciais(lead.vendedorNome) : '—'}
+              {lead.donoNome ? iniciais(lead.donoNome) : '—'}
             </span>
           )}
         </span>

@@ -153,7 +153,7 @@ select ok(
 
 -- L5 — a view
 select pg_temp.como('comercial.lead@clickbaby.test');
-select public.criar_lead('Mae REPESCAGEM', '41 91111-2222', ((now() at time zone 'America/Sao_Paulo')::date + 5), null, 'cupom');
+select public.criar_lead('Mae REPESCAGEM', '41 91111-2222', ((now() at time zone 'America/Sao_Paulo')::date - 5), null, 'cupom');
 select public.criar_lead('Mae URGENTE', '41 91111-3333', ((now() at time zone 'America/Sao_Paulo')::date + 11), null, 'vendedor');
 
 select is(
@@ -169,7 +169,7 @@ select is(
 select is(
   (select prioridade || '/' || fase from public.leads_do_comercial where telefone = '+5541911112222'),
   'repescagem/repescagem',
-  'L5: prazo vencido é repescagem'
+  'L5: passada a DPP, é repescagem (30/12/2026)'
 );
 select is(
   (select prioridade from public.leads_do_comercial where telefone = '+5541911113333'),
@@ -181,7 +181,7 @@ select public.registrar_contato_do_lead(pg_temp.lead('+5541911112222'), 'whatsap
 select is(
   (select contatos_na_repescagem from public.leads_do_comercial where telefone = '+5541911112222'),
   1,
-  'L5: o contato depois do prazo conta como retorno da repescagem'
+  'L5: o contato depois da DPP conta como retorno da repescagem'
 );
 
 -- L6

@@ -206,15 +206,15 @@ export function agruparDestinos(destinos: Destino[]): {
 }
 
 /**
- * A PÁGINA PRÓPRIA DO COMERCIAL (18/11/2026, decisão do gestor). Para quem é do
- * papel `comercial` — Guizão, Rafinha, Vavá —, o Comercial não é mais um item
- * da barra: é o sistema inteiro. Entrar leva direto a ele, não há barra nem
- * faixa de navegação, e a logo volta para lá.
+ * A PÁGINA PRÓPRIA DO COMERCIAL (18/11/2026, decisão do gestor). Para quem
+ * vende — o papel `vendedor`, desde 30/12/2026, e o `comercial` —, o Comercial
+ * não é mais um item da barra: é o sistema inteiro. Entrar leva direto a ele, não
+ * há barra nem faixa de navegação, e a logo volta para lá.
  *
- * O Calendário (onde hoje se cria caso) e o pós-venda do relatório externo
- * continuam abertos pelo endereço, e voltam para a mão do vendedor quando
- * entrarem DENTRO do Comercial, na fase B. Regra de TELA: a RLS não muda.
+ * O pós-venda do relatório externo continua aberto pelo endereço, e volta para a
+ * mão do vendedor quando entrar DENTRO do Comercial. Regra de TELA: a RLS não
+ * muda.
  */
 export function temPaginaPropriaDoComercial(telas: Set<Tela>, papel: string | undefined): boolean {
-  return papel === 'comercial' && telas.has('comercial')
+  return (papel === 'vendedor' || papel === 'comercial') && telas.has('comercial')
 }

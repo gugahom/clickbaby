@@ -49,7 +49,7 @@ export function CabecaDoMes({
           {[
             `${resumo.total} no mês`,
             `${resumo.abertos} ${resumo.abertos === 1 ? 'aberto' : 'abertos'}`,
-            ...(resumo.vencidos > 0 ? [`${resumo.vencidos} ${resumo.vencidos === 1 ? 'vencido' : 'vencidos'}`] : []),
+            ...(resumo.noHistorico > 0 ? [`${resumo.noHistorico} no histórico`] : []),
             `${resumo.fecharam} ${resumo.fecharam === 1 ? 'fechou' : 'fecharam'}${resumo.fecharam > 0 ? ` (${conversao}%)` : ''}`,
             `${resumo.perdidos} ${resumo.perdidos === 1 ? 'perdido' : 'perdidos'}`,
           ].join(' · ')}

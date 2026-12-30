@@ -1841,6 +1841,8 @@ export type Database = {
           updated_at: string
           valor: number
           valor_parcela: number | null
+          vendedor_conferido_em: string | null
+          vendedor_conferido_por: string | null
           vendido_por: string
         }
         Insert: {
@@ -1857,6 +1859,8 @@ export type Database = {
           updated_at?: string
           valor: number
           valor_parcela?: number | null
+          vendedor_conferido_em?: string | null
+          vendedor_conferido_por?: string | null
           vendido_por: string
         }
         Update: {
@@ -1873,6 +1877,8 @@ export type Database = {
           updated_at?: string
           valor?: number
           valor_parcela?: number | null
+          vendedor_conferido_em?: string | null
+          vendedor_conferido_por?: string | null
           vendido_por?: string
         }
         Relationships: [
@@ -1914,6 +1920,13 @@ export type Database = {
           {
             foreignKeyName: "vendas_do_caso_registrado_por_fkey"
             columns: ["registrado_por"]
+            isOneToOne: false
+            referencedRelation: "pessoas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendas_do_caso_vendedor_conferido_por_fkey"
+            columns: ["vendedor_conferido_por"]
             isOneToOne: false
             referencedRelation: "pessoas"
             referencedColumns: ["id"]
@@ -2115,9 +2128,11 @@ export type Database = {
           created_at: string | null
           criado_por: string | null
           dias_para_prazo: number | null
+          dias_para_sair: number | null
           dpp: string | null
           encerrado_em: string | null
           encerrado_na_planilha: boolean | null
+          encerrado_na_repescagem: boolean | null
           fase: string | null
           id: string | null
           interesse_new_born: boolean | null
@@ -2395,6 +2410,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      conferir_vendedor_do_caso: {
+        Args: { p_caso_id: string; p_vendido_por?: string }
+        Returns: undefined
+      }
       configurar_segredo_do_sync: {
         Args: { p_nome: string; p_valor: string }
         Returns: string
@@ -2523,6 +2542,7 @@ export type Database = {
       }
       dia_da_regua_de_pontos: { Args: never; Returns: string }
       dias_de_prazo_da_venda: { Args: never; Returns: number }
+      dias_de_repescagem: { Args: never; Returns: number }
       dias_entre_lembretes: { Args: never; Returns: number }
       disparar_sync_calendar: { Args: never; Returns: string }
       dispensar_etapa: {
@@ -2599,6 +2619,10 @@ export type Database = {
       }
       exigir_gestao: { Args: never; Returns: undefined }
       exigir_operacao: { Args: { p_filtros: Json }; Returns: undefined }
+      fase_de_hoje_do_lead: {
+        Args: { p_dpp: string; p_proximo_retorno_em: string }
+        Returns: string
+      }
       fechar_lead: {
         Args: {
           p_bebe_nome: string
@@ -2639,6 +2663,20 @@ export type Database = {
           p_pessoa_id: string
           p_previsao_em: string
           p_sem_hora: boolean
+        }
+        Returns: string
+      }
+      inserir_venda_do_caso: {
+        Args: {
+          p_caso_id: string
+          p_descricao: string
+          p_forma: Database["public"]["Enums"]["forma_de_pagamento"]
+          p_item: Database["public"]["Enums"]["item_de_venda"]
+          p_parcelas: number
+          p_quem_lanca: string
+          p_valor: number
+          p_valor_parcela: number
+          p_vendedor: string
         }
         Returns: string
       }
@@ -3197,6 +3235,33 @@ export type Database = {
           total: number
         }[]
       }
+      vendas_para_conferir: {
+        Args: never
+        Returns: {
+          bebe_nome: string
+          caso_id: string
+          dpp: string
+          falou_com_ela: boolean
+          fechou_depois: boolean
+          lancada_em: string
+          lead_id: string
+          ligado: boolean
+          mae_nome: string
+          maternidade: string
+          na_planilha: boolean
+          total: number
+          vendido_por: string
+          vendido_por_nome: string
+        }[]
+      }
+      vendedor_do_fechamento: {
+        Args: { p_lead_id: string }
+        Returns: {
+          na_repescagem: boolean
+          nome: string
+          pessoa_id: string
+        }[]
+      }
     }
     Enums: {
       campo_material: "cartao_foto" | "cartao_video" | "baixou" | "upload"
@@ -3286,6 +3351,7 @@ export type Database = {
       papel_sistema:
         | "operador"
         | "comercial"
+        | "vendedor"
         | "coordenacao"
         | "atendimento"
         | "financeiro"
@@ -3574,6 +3640,7 @@ export const Constants = {
       papel_sistema: [
         "operador",
         "comercial",
+        "vendedor",
         "coordenacao",
         "atendimento",
         "financeiro",

@@ -16,7 +16,7 @@ import { useTelas } from '@/features/auth/telas'
 import { ROTULO_PAPEL } from '@/features/equipe/lib/apresentacao'
 import { useUrlDaFoto } from '@/features/perfil/api/useFotoDePerfil'
 import { destinosDe, temPaginaPropriaDoComercial } from '@/app/layout/destinos'
-import { GRUPOS_DO_CRM, caminhoDaPagina, type PaginaDoCrm } from './navegacao'
+import { GRUPOS_DO_CRM, caminhoDaPagina, paginaVisivel, type PaginaDoCrm } from './navegacao'
 
 /**
  * A BARRA DO CRM (18/11/2026). É a do sistema em espírito — o índigo da marca
@@ -50,6 +50,7 @@ export function BarraDoCrm({
   contagens: Record<string, number>
 }) {
   const estreita = modo === 'trilho' && recolhida
+  const gestao = useTelas().has('equipe')
 
   return (
     <div className="flex h-full flex-col text-white">
@@ -68,7 +69,7 @@ export function BarraDoCrm({
                 <h2 className="rotulo-sobrescrito mb-1.5 px-2.5 text-white/40">{grupo.rotulo}</h2>
               ))}
             <ul className="flex flex-col gap-0.5">
-              {grupo.paginas.map((p) => (
+              {grupo.paginas.filter((p) => paginaVisivel(p, gestao)).map((p) => (
                 <li key={p.id}>
                   <ItemDaBarra
                     pagina={p}

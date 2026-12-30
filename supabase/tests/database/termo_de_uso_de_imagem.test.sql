@@ -55,7 +55,7 @@ select pg_temp.como('fotografa.termo@clickbaby.test');
 select throws_ok(
   format($$ select public.registrar_termo(%L::uuid, 'assinado') $$, pg_temp.caso('Mae Termo A')),
   'P0001',
-  'Só atendimento ou adm podem registrar o termo de uso de imagem.',
+  'Só atendimento, adm ou quem tem a tela Comercial registram o termo de uso de imagem.',
   'A2: a fotógrafa não responde pelo contrato'
 );
 reset role;

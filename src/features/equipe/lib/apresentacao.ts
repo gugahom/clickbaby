@@ -73,6 +73,7 @@ export function relativo(iso: string): string {
 export const ROTULO_PAPEL: Record<string, string> = {
   operador: 'Fotógrafo(a)',
   comercial: 'Comercial',
+  vendedor: 'Vendedor(a)',
   coordenacao: 'Coordenação',
   atendimento: 'Atendimento',
   financeiro: 'Financeiro',
@@ -93,6 +94,8 @@ export const ROTULO_PAPEL: Record<string, string> = {
 export const PAPEIS: { id: PapelSistema; rotulo: string }[] = [
   { id: 'operador', rotulo: 'Fotógrafo(a)' },
   { id: 'atendimento', rotulo: 'Atendimento' },
+  // Só a venda, só o CRM (30/12/2026): `comercial` abrange mais que vender.
+  { id: 'vendedor', rotulo: 'Vendedor(a)' },
   { id: 'comercial', rotulo: 'Comercial' },
   { id: 'coordenacao', rotulo: 'Coordenação' },
   { id: 'financeiro', rotulo: 'Financeiro' },

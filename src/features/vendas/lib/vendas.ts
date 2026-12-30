@@ -156,13 +156,19 @@ function vendedoresDoCaso(estado: EstadoDaVenda, linhas: LinhaComVendedor[]): st
  * mostra um nome só, e creditar outra pessoa seria mentir na tela.
  * `creditaveis` são as pessoas que o banco aceita — vazio para quem não é da
  * gestão, que só lança no próprio nome.
+ *
+ * `padrao` é de quem a venda é pela regra do lead (`vendedor_do_fechamento`,
+ * 30/12/2026): fechando um lead na repescagem, de quem a faz. Só a escolha da
+ * gestão ganha dela.
  */
 export function vendedorDasNovas(
   estado: EstadoDaVenda,
   linhas: LinhaComVendedor[],
   creditaveis: ReadonlySet<string>,
+  padrao: string | null = null,
 ): string | null {
   if (estado.vendidoPor !== null) return estado.vendidoPor
+  if (padrao !== null && creditaveis.has(padrao)) return padrao
   const [unico, ...outros] = vendedoresDoCaso(estado, linhas)
   return unico !== undefined && outros.length === 0 && creditaveis.has(unico) ? unico : null
 }
@@ -286,12 +292,15 @@ export function mudancaDaVenda(
     entraSozinho = false,
     linhas,
     creditaveis,
+    padrao = null,
   }: {
     tabela?: PrecoDoPacote | null
     entraSozinho?: boolean
     /** As linhas do banco e quem pode receber a venda (`vendedorDasNovas`). */
     linhas: LinhaComVendedor[]
     creditaveis: ReadonlySet<string>
+    /** De quem é a venda pela regra do lead, quando há um. */
+    padrao?: string | null
   },
 ): { mudanca: MudancaDaVenda; falta: null } | { mudanca: null; falta: string } {
   const bruto = estado.rascunho
@@ -311,7 +320,7 @@ export function mudancaDaVenda(
   const corrigidas = Object.entries(estado.vendedores)
     .filter(([vendaId]) => !estado.removidas.includes(vendaId))
     .map(([vendaId, pessoaId]) => ({ vendaId, pessoaId }))
-  const vendidoPor = vendedorDasNovas(estado, linhas, creditaveis)
+  const vendidoPor = vendedorDasNovas(estado, linhas, creditaveis, padrao)
   return {
     falta: null,
     mudanca: {

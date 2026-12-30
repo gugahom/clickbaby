@@ -58,7 +58,7 @@ function itemDoRetorno(lead: Lead, quando: string, agora: number): ItemDoCalenda
     // "vencido" em todo item que passou (`vencido`, logo abaixo).
     titulo: 'Retorno combinado',
     nome: nomeDoLead(lead),
-    detalhe: [lead.maternidadeSigla, lead.vendedorNome && `com ${lead.vendedorNome}`].filter(Boolean).join(' · '),
+    detalhe: [lead.maternidadeSigla, lead.donoNome && `com ${lead.donoNome}`].filter(Boolean).join(' · '),
     casoId: '',
     leadId: lead.id,
     feito: false,
@@ -69,7 +69,7 @@ function itemDoRetorno(lead: Lead, quando: string, agora: number): ItemDoCalenda
     corDoGoogle: COR_DO_RETORNO,
     maternidade: lead.maternidadeSigla,
     pacote: null,
-    responsavel: lead.vendedorNome,
+    responsavel: lead.donoNome,
     etapaId: null,
     encerrado: false,
     google: null,

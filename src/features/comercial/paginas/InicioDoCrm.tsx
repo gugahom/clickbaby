@@ -18,15 +18,16 @@ import {
   type MetaDeVenda,
 } from '../api/useDesempenho'
 import { useCrm } from '../crm/contexto'
-import { DIAS_ATE_VENCER, diaCurto, ehMeu, ehVencido, emTrabalho, grupoDoHoje } from '../lib/leads'
+import { useVendasParaConferir } from '../api/useConferencia'
+import { diaCurto, ehMeu, emTrabalho, grupoDoHoje, incompleto, noHistorico } from '../lib/leads'
 
 /**
  * O INÍCIO DO CRM (01/12/2026, o desenho do gestor). É a tela de UMA LIDA: o
  * vendedor vê como está o dia e a semana, e parte para os Leads, onde mora a
  * fila de hoje. De cima para baixo:
  *
- *   * QUATRO CARTÕES — Para hoje, Urgente, Atenção e Recorrentes (o lembrete de
- *     10 dias). Cada um leva à visão dele na página de Leads.
+ *   * OS CARTÕES — Para hoje, Urgente, Atenção, Recorrentes (o lembrete de 10
+ *     dias) e, para quem a vê, a Repescagem. Cada um leva à visão dele em Leads.
  *   * AS METAS em R$ — a minha da semana e a do time.
  *   * A SEMANA, dia a dia: o vendido e os contatos — o "individual de cada
  *     vendedor pra ele saber seu desempenho".
@@ -41,27 +42,23 @@ export function InicioDoCrm() {
   const { pessoa } = useAuth()
   const telas = useTelas()
   const gestao = telas.has('equipe')
-  const { leads, pessoas, comercial, hoje, carregando, erro } = useCrm()
+  const { leads, veRepescagem, pessoas, comercial, hoje, carregando, erro } = useCrm()
   const metas = useMetas()
+  const paraConferir = useVendasParaConferir(gestao).data?.length ?? 0
 
   const [escolhido, setEscolhido] = useState<string>(TODOS)
   const alvo = gestao ? escolhido : (pessoa?.id ?? TODOS)
 
   const vendedores = useMemo(() => pessoas.filter((p) => p.podeReceber), [pessoas])
-  const alguemFazRepescagem = pessoas.some((p) => p.fazRepescagem)
   // O filtro traz só o comercial (16/12/2026) — e quem foi escolhido pelo ranking,
   // para o botão não dizer "Todos" com a tela numa pessoa só.
   const noFiltro = vendedores.filter((p) => p.id === escolhido || comercial.some((c) => c.id === p.id))
 
   // A carteira de quem está em foco — a mesma regra do "Meus" das listas.
-  const carteira = useMemo(() => {
-    if (alvo === TODOS) return leads
-    const faz = pessoas.find((p) => p.id === alvo)?.fazRepescagem ?? false
-    return leads.filter((l) => ehMeu(l, alvo, faz, alguemFazRepescagem))
-  }, [leads, pessoas, alvo, alguemFazRepescagem])
+  const carteira = useMemo(() => (alvo === TODOS ? leads : leads.filter((l) => ehMeu(l, alvo))), [leads, alvo])
 
-  const abertos = carteira.filter((l) => emTrabalho(l, hoje))
-  const vencidos = carteira.filter((l) => ehVencido(l, hoje)).length
+  const abertos = carteira.filter(emTrabalho)
+  const naRepescagem = abertos.filter((l) => l.fase === 'repescagem').length
   const paraHoje = abertos.filter((l) => grupoDoHoje(l, hoje) !== null).length
   const urgentes = abertos.filter((l) => l.prioridade === 'urgente').length
   const atencao = abertos.filter((l) => l.prioridade === 'atencao').length
@@ -102,8 +99,9 @@ export function InicioDoCrm() {
         </p>
       )}
 
-      {/* ------------------------------------------------ os quatro cartões */}
-      <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {/* ------------------------------------------------ os cartões: quatro, e a
+          repescagem para quem a vê */}
+      <div className={clsx('mt-6 grid grid-cols-2 gap-3', veRepescagem ? 'sm:grid-cols-3 lg:grid-cols-5' : 'lg:grid-cols-4')}>
         <Cartao
           para="/comercial/leads"
           rotulo="Para hoje"
@@ -116,7 +114,7 @@ export function InicioDoCrm() {
           para="/comercial/leads?visao=urgentes"
           rotulo="Urgente"
           valor={urgentes}
-          nota="prazo em até 2 dias"
+          nota="prazo em 2 dias, ou vencido"
           tom="urgente"
           carregando={carregando}
         />
@@ -136,15 +134,41 @@ export function InicioDoCrm() {
           tom="recorrente"
           carregando={carregando}
         />
+        {veRepescagem && (
+          <Cartao
+            para="/comercial/leads?visao=repescagem"
+            rotulo="Repescagem"
+            valor={naRepescagem}
+            nota="a DPP passou"
+            tom="repescagem"
+            carregando={carregando}
+          />
+        )}
       </div>
 
-      {vencidos > 0 && (
-        <p className="mt-2.5 text-sm text-muted-foreground">
-          <Link to="/comercial/leads?visao=vencidos" className="font-semibold text-marca hover:underline">
-            {vencidos} {vencidos === 1 ? 'lead vencido' : 'leads vencidos'}
-          </Link>{' '}
-          fora da conta: a data provável passou há mais de {DIAS_ATE_VENCER} dias.
-        </p>
+      {!carregando && (
+        <Pendencias
+          itens={[
+            {
+              para: '/comercial/conferir',
+              n: paraConferir,
+              um: 'venda para conferir quem vendeu',
+              varios: 'vendas para conferir quem vendeu',
+            },
+            {
+              para: '/comercial/leads?visao=incompletos',
+              n: carteira.filter(incompleto).length,
+              um: 'lead sem DPP ou sem vendedor',
+              varios: 'leads sem DPP ou sem vendedor',
+            },
+            {
+              para: '/comercial/leads?visao=historico',
+              n: carteira.filter(noHistorico).length,
+              um: 'lead no histórico',
+              varios: 'leads no histórico',
+            },
+          ]}
+        />
       )}
 
       {/* ------------------------------------------------ as metas */}
@@ -193,19 +217,45 @@ export function InicioDoCrm() {
 // Os cartões
 // ---------------------------------------------------------------------------
 
-type Tom = 'neutro' | 'urgente' | 'atencao' | 'recorrente'
+type Tom = 'neutro' | 'urgente' | 'atencao' | 'recorrente' | 'repescagem'
 
 const COR_DO_TOM: Record<Tom, string> = {
   neutro: 'border-border bg-card',
   urgente: 'border-atrasado/40 bg-atrasado/8',
   atencao: 'border-atencao/45 bg-atencao/10',
   recorrente: 'border-marca/35 bg-marca-suave',
+  repescagem: 'border-acento/40 bg-acento-suave',
 }
 const NUMERO_DO_TOM: Record<Tom, string> = {
   neutro: 'text-foreground',
   urgente: 'text-atrasado',
   atencao: 'text-atencao-tinta',
   recorrente: 'text-marca',
+  repescagem: 'text-acento-forte',
+}
+
+/**
+ * O QUE FICA À TOA (30/12/2026, o gestor: "tem muitos leads que ficam meio à
+ * toa ali"): o que nenhuma fila do dia mostra porque não anda. Só aparece quando
+ * existe, e cada um leva à lista dele.
+ */
+function Pendencias({ itens }: { itens: { para: string; n: number; um: string; varios: string }[] }) {
+  const comAlgo = itens.filter((i) => i.n > 0)
+  if (comAlgo.length === 0) return null
+  return (
+    <ul className="mt-3 flex flex-wrap gap-2">
+      {comAlgo.map((i) => (
+        <li key={i.para}>
+          <Link
+            to={i.para}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-sm text-muted-foreground outline-none hover:border-marca/40 hover:text-foreground focus-visible:ring-2 focus-visible:ring-marca/40"
+          >
+            <strong className="font-extrabold text-foreground tabular-nums">{i.n}</strong> {i.n === 1 ? i.um : i.varios}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
 }
 
 function Cartao({
