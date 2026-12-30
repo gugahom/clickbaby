@@ -415,9 +415,9 @@ export function useCriarCaso() {
  * FECHAR O LEAD CRIA O CASO (24/11/2026, fase B do CRM, `fechar_lead`). O MESMO
  * caso de `useCriarCaso`, montado do mesmo jeito (`previsao`, `camposNovos`), mas
  * numa transação só com a venda, o contrato e o lead — por isso a venda vai
- * DENTRO da chamada, e não depois como no Calendário. A linha do pacote e o
- * contrato são obrigatórios: o banco recusa sem eles. Só o termo vem depois,
- * como em toda criação de caso.
+ * DENTRO da chamada, e não depois como no Calendário. A linha do pacote é
+ * obrigatória: o banco recusa sem ela. O contrato é opcional desde 30/12/2026.
+ * Só o termo vem depois, como em toda criação de caso.
  */
 export interface FechamentoDoLead extends Omit<NovoCaso, 'venda'> {
   leadId: string

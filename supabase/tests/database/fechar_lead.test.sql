@@ -1,7 +1,8 @@
 -- pgTAP: fechar o lead cria o caso (migration 20261124150001).
 --
 --   F1 — criar caso é de quem tem a tela Comercial: a coordenação deixou de criar.
---   F2 — fechar exige a linha do PACOTE e o CONTRATO; quem não tem a tela não fecha.
+--   F2 — fechar exige a linha do PACOTE; quem não tem a tela não fecha.
+--   F2b — sem o contrato FECHA (migration 20261230130001), e ele entra depois.
 --   F3 — fechar cria o caso, a venda, o contrato, e liga o lead — numa transação.
 --   F4 — o que falha no meio não deixa caso solto nem lead fechado.
 --   F5 — lead fechado não fecha de novo.
@@ -9,7 +10,7 @@
 --   F7 — o anon não alcança as RPCs; o miolo é fechado até para authenticated.
 
 begin;
-select plan(26);
+select plan(29);
 
 insert into auth.users (id, email, aud, role, created_at, updated_at)
 values
@@ -49,6 +50,7 @@ $$;
 -- Os leads do teste, criados pelo comercial.
 select pg_temp.como('comercial.fl@clickbaby.test');
 select public.criar_lead('Maria José Fechamento', '41 99111-0001', '2029-06-10', pg_temp.mat('HSC'), 'cupom');
+select public.criar_lead('Bianca Sem Contrato', '41 99111-0003', '2029-06-10', pg_temp.mat('HSC'), 'cupom');
 select public.criar_lead('Joana Falha', '41 99111-0002', '2029-06-10', pg_temp.mat('HSC'), 'cupom');
 reset role;
 
@@ -93,14 +95,39 @@ select throws_ok(
   'P0001', 'Lance o valor do pacote vendido para fechar.',
   'F2: sem a linha do pacote não fecha'
 );
-select throws_ok(
-  $$ select public.fechar_lead(pg_temp.lead('Maria José Fechamento'), 'Maria José', 'Alice',
+select lives_ok(
+  $$ select public.fechar_lead(pg_temp.lead('Bianca Sem Contrato'), 'Bianca Sem Contrato', null,
        pg_temp.pac('basic'), pg_temp.mat('HSC'), '2029-06-10 08:00-03',
        '[{"item": "pacote", "valor": 1490}]'::jsonb, '  ') $$,
-  'P0001', 'Informe o link do contrato para fechar.',
-  'F2: sem o contrato não fecha'
+  'F2b: sem o contrato fecha'
 );
 reset role;
+
+select ok(
+  (select l.situacao = 'ganho' and l.caso_id is not null
+     and not exists (select 1 from public.contratos_dos_casos ct where ct.caso_id = l.caso_id)
+     and not exists (select 1 from public.eventos e where e.caso_id = l.caso_id and e.tipo like '%contrato%')
+   from public.leads l where l.id = pg_temp.lead('Bianca Sem Contrato')),
+  'F2b: o lead fica ganho, ligado ao caso, sem contrato nem evento de contrato'
+);
+
+create function pg_temp.caso_da_bianca() returns uuid language sql security definer as $$
+  select caso_id from public.leads where mae_nome = 'Bianca Sem Contrato';
+$$;
+grant execute on function pg_temp.caso_da_bianca() to authenticated;
+select pg_temp.como('comercial.fl@clickbaby.test');
+select public.definir_contrato_do_caso(pg_temp.caso_da_bianca(), 'https://contrato.test/bianca');
+reset role;
+select is(
+  (select ct.url from public.contratos_dos_casos ct where ct.caso_id = pg_temp.caso_da_bianca()),
+  'https://contrato.test/bianca',
+  'F2b: e o contrato entra depois'
+);
+select is(
+  (select count(*)::int from public.vendas_do_caso v where v.caso_id = pg_temp.caso_da_bianca()),
+  1,
+  'F2b: com a venda do pacote lançada'
+);
 
 select pg_temp.como('foto.fl@clickbaby.test');
 select throws_ok(

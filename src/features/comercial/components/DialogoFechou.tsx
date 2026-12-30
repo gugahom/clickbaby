@@ -21,8 +21,8 @@ import { diaCurto, nomeDoLead, type Lead } from '../lib/leads'
  *
  * Criar é `fechar_lead`, pelo formulário do Calendário (`FecharVendaDialogo`):
  * caso, venda, contrato e lead numa transação. Ligar é `marcar_lead_ganho` —
- * e, como no fechamento, cobra a venda do pacote e o contrato quando o caso
- * ainda não os tem, menos no BIRTH, que é feito sem contrato.
+ * e, como no fechamento, cobra a venda do pacote quando o caso ainda não a
+ * tem, menos no BIRTH, que é feito antes da venda. O contrato é opcional.
  */
 export function DialogoFechou({ lead, onFechar }: { lead: Lead; onFechar: () => void }) {
   // O lead da planilha com a importação em teste não chega perto da agenda: nem
@@ -181,12 +181,10 @@ function DialogoLigar({
   const temPacote =
     (atual.data?.linhas.some((l) => l.item === 'pacote' && !(m?.removidas ?? []).includes(l.id)) ?? false) ||
     (m?.novas.some((n) => n.item === 'pacote') ?? false)
-  const contrato = m?.contrato !== undefined ? m.contrato : (atual.data?.contrato ?? '')
   const carregando = atual.isPending || editavel.isPending || cadastros.isPending
   const falta = [
     venda.falta,
     !ehBirth && !temPacote && 'o valor do pacote na venda',
-    !ehBirth && !contrato && 'o link do contrato',
   ].filter(Boolean) as string[]
   const mudouVenda =
     m !== null &&
@@ -235,7 +233,7 @@ function DialogoLigar({
           O lead de <span className="font-semibold text-foreground">{nomeDoLead(lead)}</span> fecha ligado a este caso.
           {ehBirth
             ? ' Como é um BIRTH, a venda e o contrato podem ficar para depois.'
-            : ' A venda do pacote e o contrato precisam estar no caso.'}
+            : ' A venda do pacote precisa estar no caso; o contrato pode ficar para depois.'}
         </p>
         <EditorDaVenda
           inicial={atual.data}
@@ -244,7 +242,6 @@ function DialogoLigar({
           onMudar={setEstado}
           tabela={tabela}
           entraSozinho
-          contratoObrigatorio={!ehBirth}
         />
         {falta.length > 0 && !carregando && (
           <p className={clsx('text-sm font-semibold', venda.falta ? 'text-atrasado' : 'text-muted-foreground')}>

@@ -2392,8 +2392,9 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
   "Já nasceu" e "sem WhatsApp" são PERDA (decisão do gestor). A origem `vendedor` é o
   "CELL GUI / CELL RAFA" da planilha **[a confirmar com o gestor]**.
   **FECHOU, O CASO NASCE NO CRM** (24/11/2026, fase B, migration `20261124150001`). `fechar_lead`
-  cria o caso, lança a venda, grava o contrato e fecha o lead NUMA TRANSAÇÃO; **a linha do PACOTE e
-  o CONTRATO são obrigatórios** ali (decisão do usuário) — pelo Calendário seguem opcionais. O
+  cria o caso, lança a venda, grava o contrato e fecha o lead NUMA TRANSAÇÃO; **a linha do PACOTE é
+  obrigatória** ali (decisão do usuário) — pelo Calendário segue opcional. O CONTRATO também era, e
+  desde 30/12/2026 é opcional (pedido do gestor, migration `20261230130001`). O
   miolo de `criar_caso` foi para `inserir_caso_novo` (fechado para todos), que as duas portas
   chamam; o `caso_criado` diz a origem ('calendario' ou 'crm') e leva o `lead_id` no PAYLOAD, não
   na coluna (a coluna esconderia a criação do histórico do caso). **CRIAR CASO É DA TELA
@@ -2421,7 +2422,7 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
   `wa.me`. Sem Realtime: a lista relê a cada minuto.
   **"FECHOU" CRIA O CASO** (24/11/2026, fase B2, `components/DialogoFechou.tsx`): primeiro os casos
   parecidos da agenda (`casos_parecidos_do_lead`) — com algum, LIGAR a ele (`marcar_lead_ganho`, e a
-  venda do pacote e o contrato são cobrados ali se o caso não os tem, menos no BIRTH); sem nenhum,
+  venda do pacote é cobrada ali se o caso não a tem, menos no BIRTH); sem nenhum,
   o formulário do Calendário em modo FECHAMENTO (`FecharVendaDialogo`, aberto com mãe, bebê,
   maternidade, DPP e New Born do lead) grava tudo por `fechar_lead`. A ficha do lead ganho mostra o
   caso e "Ver na agenda". **As animações de entrada da ficha e da gaveta são `backwards`, NUNCA
