@@ -3,7 +3,7 @@ import clsx from 'clsx'
 import { Avatar } from '@/components/ui/Avatar'
 import { Chevron, IconeCheck } from '@/components/ui/icones'
 import { useContatosDoDia, type ContatoDoDia, type PessoaDoComercial } from '../api/useLeads'
-import { contar, porExtenso, porOrdemDoDia, type Contagem, type TrabalhoDoDia } from '../lib/hoje'
+import { contar, porExtenso, porOrdemDoDia, porQueHoje, type Contagem, type TrabalhoDoDia } from '../lib/hoje'
 import { ROTULO_RESULTADO, dataHoraCurta, ehMeu, estaAberto, nomeDoLead, type Lead } from '../lib/leads'
 import { DataProvavel, PilulaProximoPasso, PilulaSituacao } from './Pilulas'
 
@@ -26,8 +26,9 @@ interface DiaDaPessoa {
  * Tocar abre o que ela atendeu — com o que aconteceu e o próximo passo de cada
  * família — e o que ainda falta. A lista relê sozinha a cada minuto.
  *
- * O CONTATO É DE QUEM O REGISTROU: se outra pessoa atendeu um lead dela, a linha
- * diz quem foi.
+ * CADA LEAD ESTÁ EM UMA LINHA SÓ, e o número grande é a soma delas: atendido, ele
+ * conta para o vendedor que registrou o contato — ou para quem está com o lead,
+ * quando quem registrou não é vendedor, e a linha diz quem foi.
  */
 export function DiaDoTime({
   leads,
@@ -51,28 +52,35 @@ export function DiaDoTime({
 
   const linhas = useMemo(() => {
     const doDia = contatos ?? []
+    const doTime = new Set(comercial.map((c) => c.id))
+    // Do mais recente para trás: o primeiro contato de cada lead é o que vale.
+    const quemFalou = new Map<string, string>()
+    for (const c of doDia) if (!quemFalou.has(c.leadId)) quemFalou.set(c.leadId, c.pessoaId)
+    const creditado = (l: Lead) => {
+      const quem = quemFalou.get(l.id)
+      return quem && doTime.has(quem) ? quem : l.donos[0]
+    }
     return pessoas
       .map((p): DiaDaPessoa => {
         const meus = leads.filter((l) => ehMeu(l, p.id))
         const dela = doDia.filter((c) => c.pessoaId === p.id)
-        const atendidos = new Set(dela.map((c) => c.leadId))
         const aFazer = meus.filter((l) => trabalho.aFazer.has(l.id)).sort(porOrdemDoDia(trabalho.aFazer, hoje))
         return {
           id: p.id,
           nome: p.nome,
           aFazer,
-          feitos: leads.filter(
-            (l) => !trabalho.aFazer.has(l.id) && ((trabalho.feitos.has(l.id) && ehMeu(l, p.id)) || atendidos.has(l.id)),
-          ),
+          feitos: leads.filter((l) => trabalho.feitos.has(l.id) && creditado(l) === p.id),
           falta: contar(aFazer, trabalho.aFazer),
           ultimo: dela[0],
         }
       })
-      .filter((d) => comercial.some((c) => c.id === d.id) || d.aFazer.length + d.feitos.length > 0)
+      .filter((d) => doTime.has(d.id) || d.aFazer.length > 0)
   }, [pessoas, comercial, leads, trabalho, contatos, hoje])
 
-  const falta = contar(leads, trabalho.aFazer)
-  const feitos = contar(leads, trabalho.feitos).total
+  // O número grande sai das LINHAS, e não da lista de leads: nada entra na soma sem
+  // aparecer no nome de alguém.
+  const falta = contar([...new Set(linhas.flatMap((d) => d.aFazer))], trabalho.aFazer)
+  const feitos = linhas.reduce((n, d) => n + d.feitos.length, 0)
 
   return (
     <section aria-labelledby="titulo-time" className="mt-6 overflow-hidden rounded-painel border border-border bg-card shadow-cartao">
@@ -217,7 +225,7 @@ function Detalhe({
           )
         })}
       </Lista>
-      <Lista titulo={`Ainda faltam (${dia.aFazer.length})`} vazio="Nada mais para hoje.">
+      <Lista titulo={`Ainda faltam (${dia.aFazer.length})`} nota={porQueHoje(dia.aFazer, hoje)} vazio="Nada mais para hoje.">
         {dia.aFazer.map((l) => (
           <Item key={l.id} lead={l} hoje={hoje} onAbrir={onAbrir} />
         ))}
@@ -226,10 +234,11 @@ function Detalhe({
   )
 }
 
-function Lista({ titulo, vazio, children }: { titulo: string; vazio: string; children: React.ReactNode[] }) {
+function Lista({ titulo, nota, vazio, children }: { titulo: string; nota?: string; vazio: string; children: React.ReactNode[] }) {
   return (
     <div className="min-w-0">
       <h3 className="text-sm font-bold">{titulo}</h3>
+      {nota && <p className="text-xs text-muted-foreground">{nota}</p>}
       {children.length === 0 ? (
         <p className="mt-2 text-sm text-muted-foreground">{vazio}</p>
       ) : (

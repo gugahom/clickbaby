@@ -296,12 +296,21 @@ export function emTrabalho(lead: Lead): boolean {
 
 /**
  * O LEAD QUE NÃO ANDA (30/12/2026, o gestor: "tem muitos leads que ficam meio à
- * toa"). Sem DPP ele não tem prazo, nem repescagem, nem fim; sem ninguém com
- * ele, não aparece na lista de vendedor nenhum. E a DPP a mais de dez meses é
- * digitação — uma gestação não cabe nela. Os três se resolvem completando a ficha.
+ * toa"). Sem DPP ele não tem prazo, nem repescagem, nem fim; e a DPP a mais de
+ * dez meses é digitação — uma gestação não cabe nela. Os dois se resolvem
+ * completando a ficha.
  */
 export function incompleto(lead: Lead): boolean {
-  return emTrabalho(lead) && (lead.dpp === null || lead.donos.length === 0 || (diasAteDpp(lead) ?? 0) > 300)
+  return emTrabalho(lead) && (lead.dpp === null || (diasAteDpp(lead) ?? 0) > 300)
+}
+
+/**
+ * Ninguém vai chamar esta família: o lead não tem vendedor, ou está no nome de
+ * quem não tem a função Vendedor (ver `comDono`). Não entra no dia de ninguém, e
+ * por isso a gestão é avisada no Início.
+ */
+export function semVendedor(lead: Lead): boolean {
+  return emTrabalho(lead) && lead.donos.length === 0
 }
 
 /**
@@ -329,14 +338,26 @@ export function porPrazo(a: Lead, b: Lead): number {
  * DPP — e nos que fecharam ou se perderam depois dela —, com quem faz a
  * repescagem, que atende todas as maternidades. Enquanto ninguém estiver marcado
  * para a repescagem, continua com o vendedor: nenhum lead fica órfão.
+ *
+ * O LEAD ABERTO NO NOME DE QUEM NÃO VENDE fica SEM VENDEDOR: contado no nome de
+ * alguém fora do time, ele inflava o total do dia sem estar na fila de ninguém. O
+ * nome guardado continua em `vendedorNome`, e o que já encerrou não muda.
  */
-export function comDono(leads: Lead[], quemFazRepescagem: { id: string; nome: string }[]): Lead[] {
-  if (quemFazRepescagem.length === 0) return leads
+export function comDono(
+  leads: Lead[],
+  quemFazRepescagem: { id: string; nome: string }[],
+  quemVende: ReadonlySet<string>,
+): Lead[] {
   const donos = quemFazRepescagem.map((p) => p.id)
   const donoNome = quemFazRepescagem.map((p) => p.nome).join(' e ')
-  return leads.map((l) =>
-    l.fase === 'repescagem' || l.fase === 'historico' || l.encerradoNaRepescagem ? { ...l, donos, donoNome, comRepescagem: true } : l,
-  )
+  return leads.map((l) => {
+    if (donos.length > 0 && (l.fase === 'repescagem' || l.fase === 'historico' || l.encerradoNaRepescagem)) {
+      return { ...l, donos, donoNome, comRepescagem: true }
+    }
+    // Sem a lista de quem vende, ninguém perde o lead.
+    const foraDoTime = quemVende.size > 0 && estaAberto(l) && l.vendedorId !== null && !quemVende.has(l.vendedorId)
+    return foraDoTime ? { ...l, donos: [], donoNome: null } : l
+  })
 }
 
 /** "MEUS" é a fila de quem vende. */

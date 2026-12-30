@@ -105,13 +105,19 @@ export function useLeads() {
 export interface PessoaDoComercial {
   id: string
   nome: string
-  /** Ativa e com a tela Comercial — o mesmo teste de `pode_receber_lead`. */
+  /**
+   * VENDE: tem a função Vendedor. É a lista de TODA escolha do CRM — passar lead,
+   * distribuição, metas, ranking, importação (30/12/2026, o gestor: "os vendedores
+   * são só" os três). Enquanto ninguém tiver a função, vale quem tem a tela.
+   */
   podeReceber: boolean
+  /** Ativa e com a tela Comercial — o que o BANCO aceita (`pode_receber_lead`), mais largo. */
+  temTela: boolean
   fazRepescagem: boolean
   papel: string
 }
 
-/** As pessoas ativas, com quem pode receber lead e quem faz a repescagem. */
+/** As pessoas ativas, com quem vende e quem faz a repescagem. */
 export function usePessoasDoComercial() {
   return useQuery({
     queryKey: [...CHAVE, 'pessoas'],
@@ -122,15 +128,18 @@ export function usePessoasDoComercial() {
         .eq('ativo', true)
         .order('nome')
       if (error) throw error
-      return data.map((p) => ({
+      const todas = data.map((p) => ({
         id: p.id,
         nome: p.nome,
-        podeReceber: p.auth_user_id !== null && telasEfetivas(p.telas, p.papel_sistema).includes('comercial'),
+        temTela: p.auth_user_id !== null && telasEfetivas(p.telas, p.papel_sistema).includes('comercial'),
         fazRepescagem: p.faz_repescagem,
         papel: p.papel_sistema,
       }))
+      const haVendedores = todas.some((p) => p.temTela && p.papel === 'vendedor')
+      return todas.map((p) => ({ ...p, podeReceber: p.temTela && (!haVendedores || p.papel === 'vendedor') }))
     },
-    staleTime: 5 * 60_000,
+    // A função se troca na Equipe: um minuto, para a lista não segurar quem saiu dela.
+    staleTime: 60_000,
   })
 }
 
@@ -144,18 +153,15 @@ export interface VendedorDaMaternidade {
  * as pessoas do comercial"). Ter a tela não basta: a gestão a tem por padrão, e
  * os nomes dela enchiam a lista sem ninguém ali vender.
  *
- * DESDE 30/12/2026 QUEM VENDE TEM FUNÇÃO PRÓPRIA, "Vendedor": entra quem é
- * vendedor, atende uma maternidade ou faz a repescagem — os três jeitos de ter
- * carteira. Enquanto ninguém tiver a função, vale a regra de antes: quem tem a
- * tela e não é da gestão.
+ * DESDE 30/12/2026 QUEM VENDE TEM FUNÇÃO PRÓPRIA, "Vendedor", e é SÓ ela que
+ * conta: atender uma maternidade ou estar marcado na repescagem não põe ninguém
+ * na lista. Enquanto ninguém tiver a função, vale a regra de antes: quem tem a
+ * tela e não é da gestão, atende uma maternidade ou faz a repescagem.
  */
 export function doComercial(pessoas: PessoaDoComercial[], vendedores: VendedorDaMaternidade[]): PessoaDoComercial[] {
   const atende = new Set(vendedores.map((v) => v.pessoaId))
-  const haVendedores = pessoas.some((p) => p.podeReceber && p.papel === 'vendedor')
   return pessoas.filter(
-    (p) =>
-      p.podeReceber &&
-      (p.fazRepescagem || atende.has(p.id) || (haVendedores ? p.papel === 'vendedor' : p.papel !== 'gestao')),
+    (p) => p.podeReceber && (p.papel === 'vendedor' || p.papel !== 'gestao' || p.fazRepescagem || atende.has(p.id)),
   )
 }
 

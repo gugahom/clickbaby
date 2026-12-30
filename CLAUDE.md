@@ -2418,8 +2418,8 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
     vendedor do hospital. Só a gestão escolhe outra pessoa. As vendas ANTIGAS não mudam sozinhas
     (decisão do gestor): `vendas_para_conferir` lista as que parecem da repescagem, em Ajustes →
     **Conferir vendas**, e a gestão passa para quem vendeu ou confirma que está certo.
-  * **OS LEADS "À TOA"** têm nome na tela: **Incompletos** (sem DPP, sem ninguém com ele, ou com a DPP
-    a mais de dez meses, que é digitação) e **Histórico**, com atalho no Início da gestão.
+  * **OS LEADS "À TOA"** têm nome na tela: **Incompletos** (sem DPP, ou com a DPP a mais de dez meses, que
+    é digitação), **Sem vendedor** e **Histórico**, com atalho no Início da gestão.
   **O TRABALHO DE HOJE É UMA PORÇÃO** (30/12/2026, pedido do gestor: "parece que ele tem 150 leads
   para trabalhar"). A fila trazia tudo o que estava vencido; agora o dia é a soma de três grupos, em
   `lib/hoje.ts` (`trabalhoDoDia`, a ÚNICA definição — Início, Leads, o número da barra e o painel do
@@ -2432,6 +2432,10 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
     "atendeu 5, diminuiu 5" na tela do gestor; quem mexer aqui tem de manter isso.
   * Na repescagem, sem retorno, o lead volta 3 dias depois do último contato
     (`DIAS_ENTRE_CONTATOS_DA_REPESCAGEM`) — antes ele não saía da fila nem depois de atendido.
+  * **A SOMA SÓ TEM O QUE APARECE NO NOME DE ALGUÉM** (30/12/2026, o gestor: "uma quantidade real, não um
+    valor aleatório"): o número grande do time sai das LINHAS dos vendedores, e cada lead atendido conta
+    em uma linha só (a de quem registrou o contato). Embaixo de cada número vai o porquê (`porQueHoje`:
+    sem contato registrado, retorno combinado, chamar de novo).
   * **NADA CONTA PARA TRÁS** (o "atrasado há 1000 dias"): prazo vencido mostra quantos dias FALTAM para
     a DPP, lembrete vencido é "Mandar mensagem", contato de mais de um mês vira data.
   * Medido com as seis abas da planilha em 30/12: a carteira de 178 em venda pedia contato inteira e
@@ -2601,9 +2605,13 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
     fechavam no meio da lista), com o placar do mês embaixo (abertos, fecharam com a conversão, perdidos).
     "Para hoje" é a primeira aba, sem mês. As visões (Em venda, Urgentes, Fechados…) recortam dentro do
     mês; os NÚMEROS delas só a gestão vê. "Sem próximo passo" saiu: todo lead aberto tem um.
-  * **OS NOMES DOS FILTROS SÃO SÓ O COMERCIAL** (`doComercial`): quem tem a função Vendedor; sem ninguém
-    com ela, quem tem a tela e não é da gestão — e, da gestão, só quem atende uma maternidade ou faz a
-    repescagem.
+  * **QUEM APARECE NAS LISTAS É SÓ QUEM TEM A FUNÇÃO VENDEDOR** (30/12/2026, pedido do gestor): filtros,
+    ranking, metas, "Passar", Distribuição, repescagem e importação leem `podeReceber`, uma regra só
+    (`usePessoasDoComercial`). Ter a tela Comercial, atender uma maternidade ou estar marcado na
+    repescagem não põe ninguém na lista. Sem ninguém com a função, vale a regra antiga (quem tem a tela).
+    O BANCO é mais largo (`pode_receber_lead` = a tela; na tela, `temTela`): a gestão ainda pode ser
+    creditada numa venda. O lead ABERTO no nome de quem não vende fica **Sem vendedor** (`comDono`), fora
+    do dia de todos, e a gestão é avisada no Início; a maternidade nesse caso, na Distribuição.
 - **TELAS POR PESSOA** (30/09/2026, pedido do gestor, migration `20260930232424`). Quem vê
   qual tela deixou de ser só o PAPEL: a gestão concede e tira telas pessoa a pessoa na ficha da
   Equipe — é a porta para o que vem, o painel comercial e o financeiro, em que a pessoa entra

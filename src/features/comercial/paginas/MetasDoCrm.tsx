@@ -63,7 +63,7 @@ export function MetasDoCrm() {
       <section className="mt-6 overflow-hidden rounded-painel border border-border bg-card shadow-cartao">
         <div className="border-b border-border px-5 py-4">
           <h2 className="text-[15px] font-extrabold tracking-tight">Meta de cada vendedor</h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">Só aparece quem tem a tela Comercial.</p>
+          <p className="mt-0.5 text-sm text-muted-foreground">Só aparece quem tem a função Vendedor.</p>
         </div>
         {metas.isPending ? (
           <p className="px-5 py-4 text-sm text-muted-foreground">Carregando…</p>

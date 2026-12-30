@@ -106,7 +106,7 @@ export function trabalhoDoDia(leads: Lead[], hoje: string): TrabalhoDoDia {
     const grupo = grupoDoLead(l, hoje)
     const dono = l.donos[0]
     if (pedeContato(l, hoje)) {
-      // Sem ninguém com ele, não é trabalho de ninguém: aparece em Incompletos.
+      // Sem ninguém com ele, não é trabalho de ninguém: a gestão o vê em Sem vendedor.
       if (!dono) continue
       if (grupo !== 'normal') aFazer.set(l.id, grupo)
       else normais.set(dono, [...(normais.get(dono) ?? []), l])
@@ -148,6 +148,30 @@ export function porExtenso(c: Contagem): string {
   const partes = GRUPOS_DO_DIA.filter((g) => c[g.id] > 0).map((g) => `${c[g.id]} ${c[g.id] === 1 ? g.um : g.varios}`)
   const ultima = partes.pop()
   return partes.length > 0 ? `${partes.join(', ')} e ${ultima}` : (ultima ?? '')
+}
+
+/**
+ * DE ONDE VEM O NÚMERO (30/12/2026, o gestor: "tem que aparecer uma quantidade
+ * real, e não um valor aleatório"): por que cada lead está na fila de hoje, contado.
+ * "38 urgentes" sozinho parece exagero; "38 sem contato registrado" diz o que há
+ * para fazer — e se o contato já houve, o que falta é registrá-lo.
+ */
+export function porQueHoje(leads: Lead[], hoje: string): string {
+  let combinados = 0
+  let semContato = 0
+  let deNovo = 0
+  for (const l of leads) {
+    if (retornoDevido(l, hoje)) combinados++
+    else if (l.fase === 'venda' ? l.totalContatos === 0 : l.contatosNaRepescagem === 0) semContato++
+    else deNovo++
+  }
+  return [
+    combinados > 0 && `${combinados} com retorno combinado`,
+    semContato > 0 && `${semContato} sem contato registrado`,
+    deNovo > 0 && `${deNovo} para chamar de novo`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 const ORDEM_DO_GRUPO: Record<GrupoDoDia, number> = { urgente: 0, normal: 1, repescagem: 2 }

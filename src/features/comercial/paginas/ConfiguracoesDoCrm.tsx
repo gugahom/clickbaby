@@ -36,6 +36,8 @@ export function ConfiguracoesDoCrm() {
 
   const quemRecebe = pessoas.filter((p) => p.podeReceber)
   const falhar = (e: unknown) => setErro(e instanceof Error ? e.message : String(e))
+  // Marcado na repescagem sem ter a função: continua à vista só para poder desmarcar.
+  const naRepescagem = pessoas.filter((p) => p.podeReceber || p.fazRepescagem)
   const nome = (id: string | null) => pessoas.find((p) => p.id === id)?.nome ?? null
 
   return (
@@ -60,20 +62,28 @@ export function ConfiguracoesDoCrm() {
             Quem atende cada maternidade
           </h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            O lead novo nasce com esta pessoa. Na lista só aparece quem tem a tela Comercial.
+            O lead novo nasce com esta pessoa. Na lista só aparece quem tem a função Vendedor.
           </p>
         </div>
         <ul className="divide-y divide-border">
           {(cadastros?.maternidades ?? []).map((m) => {
             const atual = vendedores.find((v) => v.maternidadeId === m.id)?.pessoaId ?? null
+            const foraDoTime = atual !== null && !quemRecebe.some((p) => p.id === atual)
             return (
               <li key={m.id} className="flex items-center gap-4 px-5 py-2.5">
                 <span className="w-24 flex-shrink-0 font-mono text-sm font-bold">{m.sigla}</span>
-                <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{m.nome}</span>
+                <span className="min-w-0 flex-1 text-sm text-muted-foreground">
+                  <span className="block truncate">{m.nome}</span>
+                  {foraDoTime && (
+                    <span className="block text-xs font-semibold text-atencao-tinta">
+                      {nome(atual) ?? 'Quem atendia'} não tem a função Vendedor: escolha quem atende.
+                    </span>
+                  )}
+                </span>
                 <div className="w-52 flex-shrink-0">
                   {podeMudar ? (
                     <Dropdown
-                      rotulo="Ninguém"
+                      rotulo={foraDoTime ? 'Escolher' : 'Ninguém'}
                       itens={[{ id: NINGUEM, rotulo: 'Ninguém' }, ...quemRecebe.map((p) => ({ id: p.id, rotulo: p.nome }))]}
                       selecionado={atual ?? NINGUEM}
                       onEscolher={(i) =>
@@ -108,7 +118,7 @@ export function ConfiguracoesDoCrm() {
           para quem a faz. Sem ninguém marcado, o lead continua com o vendedor.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
-          {quemRecebe.map((p) =>
+          {naRepescagem.map((p) =>
             podeMudar ? (
               <button
                 key={p.id}
@@ -137,7 +147,7 @@ export function ConfiguracoesDoCrm() {
             ),
           )}
           {quemRecebe.length === 0 && (
-            <p className="text-sm text-muted-foreground">Ninguém tem a tela Comercial ainda — conceda na Equipe.</p>
+            <p className="text-sm text-muted-foreground">Ninguém tem a função Vendedor ainda — dê a função na Equipe.</p>
           )}
           {!podeMudar && !quemRecebe.some((p) => p.fazRepescagem) && (
             <p className="text-sm text-muted-foreground">Ninguém marcado.</p>

@@ -89,7 +89,7 @@ export function DialogoLead({
 
   const maternidades = cadastros?.maternidades ?? []
   const daMaternidade = vendedores.find((v) => v.maternidadeId === d.maternidadeId)?.pessoaId ?? null
-  const quemAtende = pessoas.find((p) => p.id === daMaternidade)?.nome ?? null
+  const quemAtende = pessoas.find((p) => p.id === daMaternidade && p.podeReceber)?.nome ?? null
 
   const prazo = d.dpp ? somarDias(d.dpp, -10) : null
   const diasAtePrazo = prazo ? diasEntre(hoje, prazo) : null
