@@ -89,8 +89,9 @@ export function NovoCasoDialogo({
  * O LEAD QUE FECHOU (24/11/2026, fase B do CRM): o formulário abre com o que o
  * lead já sabe — mãe, bebê, maternidade, DPP, interesse em New Born — e salvar
  * cria o caso, a venda e o contrato e fecha o lead, numa transação
- * (`fechar_lead`). Aqui a linha do PACOTE e o CONTRATO são obrigatórios
- * (decisão do usuário); no Calendário seguem opcionais.
+ * (`fechar_lead`). Aqui a linha do PACOTE é obrigatória (decisão do usuário);
+ * no Calendário segue opcional. O CONTRATO é opcional nos dois desde 30/12/2026
+ * (pedido do gestor): a venda fecha antes de ele existir.
  */
 export interface LeadParaFechar {
   id: string
@@ -239,9 +240,8 @@ function FormularioDoCaso({
     dia === '' && 'o dia',
     autorizacaoInvalida && 'um link válido na autorização da maternidade (começando com https://)',
     venda?.falta,
-    // No FECHAMENTO a venda e o contrato são obrigatórios (o banco também recusa).
+    // No FECHAMENTO a venda do pacote é obrigatória (o banco também recusa).
     lead && venda?.mudanca && !venda.mudanca.novas.some((n) => n.item === 'pacote') && 'o valor do pacote na venda',
-    lead && venda?.mudanca && !venda.mudanca.contrato && 'o link do contrato',
   ].filter(Boolean) as string[]
   const trocouPacote = caso?.pacoteId != null && pacoteId !== caso.pacoteId
   const horaAntes = caso?.semHora ? '' : (antes?.hora ?? '')
@@ -578,7 +578,6 @@ function FormularioDoCaso({
               onMudar={setEstadoDaVenda}
               tabela={tabelaDaVenda}
               entraSozinho={caso === undefined}
-              contratoObrigatorio={lead !== undefined}
             />
           </div>
         )}

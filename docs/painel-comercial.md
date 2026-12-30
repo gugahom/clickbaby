@@ -265,13 +265,14 @@ Decidido com o usuário nesse dia, em cima do que o gestor já tinha dito em 18/
   New Born) — o mesmo formulário do Calendário, com a tabela de preços. Salvar cria o caso, lança
   a venda, grava o contrato e fecha o lead numa transação só (`fechar_lead`). O evento vai sozinho
   para o Google pelo sync, como todo caso criado no sistema.
-- **Valor e contrato são OBRIGATÓRIOS no fechamento** — a linha do pacote e o link. A trava é do
-  banco. Pelo Calendário os dois seguem opcionais.
+- **O valor do pacote é OBRIGATÓRIO no fechamento.** A trava é do banco. Pelo Calendário segue
+  opcional. O link do contrato também era, e deixou de ser em 30/12/2026 (pedido do gestor): entra
+  depois, pelo "Editar caso" ou pelo "Lançar venda".
 - **Criar caso é da tela Comercial** (vendedores e gestão); coordenação e financeiro deixam de
   criar. Editar e cancelar continuam do ADM.
 - **Caso que já existe não se duplica:** antes de criar, o fechamento mostra os casos parecidos
   (mesmo primeiro nome da mãe, até 60 dias da DPP) e oferece LIGAR a um deles. Ligar a um caso
-  sem valor ou sem contrato pede os dois ali mesmo — menos no BIRTH, que nasce sem contrato.
+  sem valor o pede ali mesmo — menos no BIRTH, que é feito antes da venda.
 
 ### As entregas, em ordem
 
