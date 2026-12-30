@@ -20,6 +20,7 @@ GRANT ALL ON FUNCTION public.concluir_etapa_com_entregaveis(p_caso_etapa_id uuid
 GRANT ALL ON FUNCTION public.confirmar_entrega(p_caso_id uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.confirmar_entrega_do_click_home(p_caso_etapa_id uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.confirmar_entrega_do_video(p_caso_etapa_id uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conferir_vendedor_do_caso(p_caso_id uuid, p_vendido_por uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.corrigir_vendedor_da_venda(p_venda_id uuid, p_vendido_por uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.criar_caso(p_mae_nome text, p_bebe_nome text, p_pacote_id uuid, p_maternidade_id uuid, p_previsao_em timestamp with time zone, p_click_home boolean, p_sem_hora boolean, p_cesarea_em timestamp with time zone, p_observacao text, p_fotolivro boolean, p_dpp date) TO authenticated;
 GRANT ALL ON FUNCTION public.criar_lead(p_mae_nome text, p_telefone text, p_dpp date, p_maternidade_id uuid, p_origem public.origem_lead, p_bebe_nome text, p_origem_detalhe text, p_vendedor_id uuid, p_interesse_new_born boolean, p_observacao text) TO authenticated;
@@ -39,6 +40,7 @@ GRANT ALL ON FUNCTION public.desfazer_importacao_de_leads(p_lote_id uuid) TO aut
 GRANT ALL ON FUNCTION public.devolver_para_a_agenda(p_caso_id uuid, p_previsao_em timestamp with time zone, p_sem_hora boolean, p_motivo text) TO authenticated;
 GRANT ALL ON FUNCTION public.devolver_para_o_quadro(p_caso_id uuid, p_motivo text) TO authenticated;
 GRANT ALL ON FUNCTION public.dias_de_prazo_da_venda() TO authenticated;
+GRANT ALL ON FUNCTION public.dias_de_repescagem() TO authenticated;
 GRANT ALL ON FUNCTION public.dias_entre_lembretes() TO authenticated;
 GRANT ALL ON FUNCTION public.dispensar_etapa(p_caso_etapa_id uuid, p_motivo text) TO authenticated;
 GRANT ALL ON FUNCTION public.editar_caso(p_caso_id uuid, p_mae_nome text, p_bebe_nome text, p_pacote_id uuid, p_maternidade_id uuid, p_previsao_em timestamp with time zone, p_click_home boolean, p_sem_hora boolean, p_cesarea_em timestamp with time zone, p_observacao text, p_fotolivro boolean, p_dpp date) TO authenticated;
@@ -51,6 +53,7 @@ GRANT ALL ON FUNCTION public.enviar_click_home_para_escolha(p_caso_etapa_id uuid
 GRANT ALL ON FUNCTION public.enviar_fotolivro_para_aprovacao(p_caso_etapa_id uuid, p_link text, p_capa text, p_fase public.fase_album) TO authenticated;
 GRANT ALL ON FUNCTION public.enviar_video_nos_links_do_caso(p_caso_etapa_id uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.enviar_video_para_entrega(p_caso_etapa_id uuid, p_link_video text, p_link_wetransfer text) TO authenticated;
+GRANT ALL ON FUNCTION public.fase_de_hoje_do_lead(p_dpp date, p_proximo_retorno_em timestamp with time zone) TO authenticated;
 GRANT ALL ON FUNCTION public.fechar_lead(p_lead_id uuid, p_mae_nome text, p_bebe_nome text, p_pacote_id uuid, p_maternidade_id uuid, p_previsao_em timestamp with time zone, p_vendas jsonb, p_contrato text, p_sem_hora boolean, p_cesarea_em timestamp with time zone, p_observacao text, p_click_home boolean, p_fotolivro boolean) TO authenticated;
 GRANT ALL ON FUNCTION public.importar_leads(p_abas text[], p_linhas jsonb) TO authenticated;
 GRANT ALL ON FUNCTION public.iniciar_etapa(p_caso_etapa_id uuid) TO authenticated;
@@ -112,6 +115,8 @@ GRANT ALL ON FUNCTION public.telas_efetivas(p_telas public.tela[], p_papel publi
 GRANT ALL ON FUNCTION public.telas_padrao_do_papel(p_papel public.papel_sistema) TO authenticated;
 GRANT ALL ON FUNCTION public.tem_tela(p_tela public.tela) TO authenticated;
 GRANT ALL ON FUNCTION public.transferir_etapa(p_caso_etapa_id uuid, p_para_pessoa_id uuid, p_motivo text) TO authenticated;
+GRANT ALL ON FUNCTION public.vendas_para_conferir() TO authenticated;
+GRANT ALL ON FUNCTION public.vendedor_do_fechamento(p_lead_id uuid) TO authenticated;
 GRANT SELECT ON TABLE public.anexos_da_etapa TO authenticated;
 GRANT SELECT ON TABLE public.autorizacoes_da_maternidade TO authenticated;
 GRANT SELECT ON TABLE public.caso_etapas TO authenticated;
@@ -169,6 +174,7 @@ REVOKE ALL ON FUNCTION public.configurar_segredo_do_sync(p_nome text, p_valor te
 REVOKE ALL ON FUNCTION public.confirmar_entrega(p_caso_id uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.confirmar_entrega_do_click_home(p_caso_etapa_id uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.confirmar_entrega_do_video(p_caso_etapa_id uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.conferir_vendedor_do_caso(p_caso_id uuid, p_vendido_por uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.corrigir_vendedor_da_venda(p_venda_id uuid, p_vendido_por uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.criar_caso(p_mae_nome text, p_bebe_nome text, p_pacote_id uuid, p_maternidade_id uuid, p_previsao_em timestamp with time zone, p_click_home boolean, p_sem_hora boolean, p_cesarea_em timestamp with time zone, p_observacao text, p_fotolivro boolean, p_dpp date) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.criar_lead(p_mae_nome text, p_telefone text, p_dpp date, p_maternidade_id uuid, p_origem public.origem_lead, p_bebe_nome text, p_origem_detalhe text, p_vendedor_id uuid, p_interesse_new_born boolean, p_observacao text) FROM PUBLIC;
@@ -189,6 +195,7 @@ REVOKE ALL ON FUNCTION public.devolver_para_a_agenda(p_caso_id uuid, p_previsao_
 REVOKE ALL ON FUNCTION public.devolver_para_o_quadro(p_caso_id uuid, p_motivo text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.dia_da_regua_de_pontos() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.dias_de_prazo_da_venda() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.dias_de_repescagem() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.dias_entre_lembretes() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.disparar_sync_calendar() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.dispensar_etapa(p_caso_etapa_id uuid, p_motivo text) FROM PUBLIC;
@@ -204,6 +211,7 @@ REVOKE ALL ON FUNCTION public.enviar_video_nos_links_do_caso(p_caso_etapa_id uui
 REVOKE ALL ON FUNCTION public.enviar_video_para_entrega(p_caso_etapa_id uuid, p_link_video text, p_link_wetransfer text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.exigir_gestao() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.exigir_operacao(p_filtros jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.fase_de_hoje_do_lead(p_dpp date, p_proximo_retorno_em timestamp with time zone) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.fechar_lead(p_lead_id uuid, p_mae_nome text, p_bebe_nome text, p_pacote_id uuid, p_maternidade_id uuid, p_previsao_em timestamp with time zone, p_vendas jsonb, p_contrato text, p_sem_hora boolean, p_cesarea_em timestamp with time zone, p_observacao text, p_click_home boolean, p_fotolivro boolean) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.gerar_caso_etapas() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.gerar_etapa_do_click_home() FROM PUBLIC;
@@ -213,6 +221,7 @@ REVOKE ALL ON FUNCTION public.importar_leads(p_abas text[], p_linhas jsonb) FROM
 REVOKE ALL ON FUNCTION public.iniciar_etapa(p_caso_etapa_id uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.inicio_das_metricas() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.inserir_caso_novo(p_pessoa_id uuid, p_origem text, p_mae_nome text, p_bebe_nome text, p_pacote_id uuid, p_maternidade_id uuid, p_previsao_em timestamp with time zone, p_click_home boolean, p_sem_hora boolean, p_cesarea_em timestamp with time zone, p_observacao text, p_fotolivro boolean, p_dpp date, p_lead_id uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.inserir_venda_do_caso(p_quem_lanca uuid, p_vendedor uuid, p_caso_id uuid, p_item public.item_de_venda, p_valor numeric, p_descricao text, p_forma public.forma_de_pagamento, p_parcelas integer, p_valor_parcela numeric) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.item_de_pontuacao(p_tipo public.etapa_tipo, p_rodada integer, p_pacote_slug text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.lead_em_teste(p_lead_id uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.liberar_importacao_de_leads(p_lote_id uuid) FROM PUBLIC;
@@ -296,3 +305,5 @@ REVOKE ALL ON FUNCTION public.tipo_tem_segunda_rodada(p_tipo public.etapa_tipo) 
 REVOKE ALL ON FUNCTION public.transferir_etapa(p_caso_etapa_id uuid, p_para_pessoa_id uuid, p_motivo text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.venda_no_periodo(p_caso_id uuid, p_de date, p_ate date) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.vendido_por_padrao() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.vendas_para_conferir() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.vendedor_do_fechamento(p_lead_id uuid) FROM PUBLIC;

@@ -55,6 +55,7 @@ export function EditorDaVenda({
   onMudar,
   tabela,
   entraSozinho,
+  padrao = null,
 }: {
   /** O que o banco tem — ausente num caso novo. */
   inicial: VendaDoCaso | undefined
@@ -65,6 +66,8 @@ export function EditorDaVenda({
   tabela: PrecoDoPacote | null
   /** O pacote da tabela entra no Salvar sem o "+" (ver `mudancaDaVenda`). */
   entraSozinho: boolean
+  /** Fechando um lead: de quem a venda é se ninguém escolher (`vendedor_do_fechamento`). */
+  padrao?: { id: string; nome: string; naRepescagem: boolean } | null
 }) {
   const contrato = estado.contrato ?? inicial?.contrato ?? ''
   const existentes = (inicial?.linhas ?? []).filter((l) => !estado.removidas.includes(l.id))
@@ -87,7 +90,7 @@ export function EditorDaVenda({
   // O campo vale para a VENDA INTEIRA (21/12/2026): ver `trocarVendedorDaVenda`.
   const { gestao, vendedores: time, creditaveis } = useQuemVende()
   const vendedores = time.filter((p) => p.id !== pessoa?.id)
-  const novasSaoDe = vendedorDasNovas(estado, existentes, creditaveis) ?? pessoa?.id ?? null
+  const novasSaoDe = vendedorDasNovas(estado, existentes, creditaveis, padrao?.id) ?? padrao?.id ?? pessoa?.id ?? null
   const vendedor = vendedorDaVenda(estado, existentes, novasSaoDe)
 
   // Volta ao vendedor gravado = não há o que corrigir.
@@ -99,7 +102,8 @@ export function EditorDaVenda({
     onMudar({ ...estado, vendedores, vendidoPor: estado.novas.length > 0 ? estado.vendidoPor : null })
   }
   const nomeDe = (id: string, gravado: string | null) =>
-    time.find((p) => p.id === id)?.nome ?? (id === pessoa?.id ? pessoa.nome : gravado)
+    time.find((p) => p.id === id)?.nome ??
+    (id === pessoa?.id ? pessoa.nome : id === padrao?.id ? padrao.nome : gravado)
   const nomeDoVendedor = (id: string) =>
     nomeDe(id, existentes.find((l) => l.vendidoPorId === id)?.vendidoPorNome ?? null) ?? 'pessoa removida'
   const opcoesDeVendedor = [
@@ -184,6 +188,13 @@ export function EditorDaVenda({
             <p className="pb-3 text-xs text-muted-foreground">Escolher aqui troca todas as vendas deste caso.</p>
           )}
         </div>
+      )}
+
+      {padrao?.naRepescagem && vendedor === padrao.id && vendedor !== pessoa?.id && (
+        <p className="text-xs text-muted-foreground">
+          A DPP deste lead já passou: é repescagem, e a venda é de quem a faz
+          {vendedores.length === 0 && ` — ${padrao.nome}`}.
+        </p>
       )}
 
       {carregando && <p className="text-xs text-muted-foreground">Carregando a venda…</p>}

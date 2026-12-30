@@ -9,6 +9,7 @@ import {
   diaDoInstante,
   diasEntre,
   distanciaDaDpp,
+  textoDaSaida,
   textoDoLembrete,
   type Lead,
   type Prioridade,
@@ -83,10 +84,47 @@ export function DataProvavel({
  * faltam para a DPP − 10. É a assinatura da tela — a planilha pintava a
  * linha inteira pela prioridade; aqui a cor fica num quadrado só, com o
  * número dentro, e o resto da linha fica legível.
+ *
+ * NA REPESCAGEM O NÚMERO É OUTRO (30/12/2026): quantos dias ela ainda tem com
+ * esta família. O prazo da venda já é passado, e o que corre é a saída da lista.
  */
 export function ContagemDoPrazo({ lead, className }: { lead: Lead; className?: string }) {
   const d = lead.diasParaPrazo
   const encerrado = lead.situacao === 'ganho' || lead.situacao === 'perdido'
+
+  if (lead.fase === 'historico') {
+    return (
+      <div
+        className={clsx(
+          'flex size-13 flex-shrink-0 flex-col items-center justify-center rounded-xl border border-dashed border-border text-[10px] leading-tight font-bold text-muted-foreground',
+          className,
+        )}
+        title="A repescagem terminou sem fechar: fora da lista de todos"
+      >
+        <span>fora da</span>
+        <span>lista</span>
+      </div>
+    )
+  }
+
+  if (lead.fase === 'repescagem' && lead.diasParaSair !== null) {
+    const s = lead.diasParaSair
+    return (
+      <div
+        className={clsx(
+          'flex size-13 flex-shrink-0 flex-col items-center justify-center rounded-xl tabular-nums',
+          COR_PRIORIDADE.repescagem,
+          className,
+        )}
+        title={`Repescagem: ${textoDaSaida(lead)}`}
+      >
+        <span className="text-xl leading-none font-extrabold tracking-tight">{s < 0 ? '+' : s}</span>
+        <span className="mt-0.5 text-[10px] leading-none font-bold">
+          {s < 0 ? 'retorno' : s === 0 ? 'último' : s === 1 ? 'dia' : 'dias'}
+        </span>
+      </div>
+    )
+  }
 
   if (d === null || lead.prioridade === null) {
     return (

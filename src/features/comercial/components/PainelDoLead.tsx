@@ -13,6 +13,7 @@ import {
   diaDoInstante,
   estaAberto,
   linkDoWhatsapp,
+  noHistorico,
   nomeDoLead,
   telefoneLegivel,
   type Lead,
@@ -84,7 +85,8 @@ export function PainelDoLead({
   const mais = aberto
     ? [
         { id: 'retorno', rotulo: lead.proximoRetornoEm ? 'Mudar o retorno' : 'Agendar retorno' },
-        { id: 'passar', rotulo: 'Passar para outra pessoa' },
+        // Na repescagem o lead não é de um vendedor, e passá-lo não mudaria nada.
+        ...(lead.comRepescagem ? [] : [{ id: 'passar', rotulo: 'Passar para outra pessoa' }]),
         { id: 'ganho', rotulo: 'Fechou a venda' },
         { id: 'perdido', rotulo: 'Marcar como perdido', destrutivo: true },
         { id: 'editar', rotulo: 'Editar os dados' },
@@ -187,7 +189,7 @@ export function PainelDoLead({
             <Encerramento lead={lead} />
           )}
 
-          <Secao titulo="Prazo da venda">
+          <Secao titulo="Linha do tempo">
             <ReguaDoPrazo lead={lead} hoje={hoje} />
           </Secao>
 
@@ -202,7 +204,7 @@ export function PainelDoLead({
               <Campo rotulo="DPP">{lead.dpp ? diaCurto(lead.dpp) : null}</Campo>
               <ContatoNoGoogle lead={lead} />
               <Campo rotulo="Maternidade">{lead.maternidadeNome}</Campo>
-              <Campo rotulo="Com quem está">{lead.vendedorNome}</Campo>
+              <Campo rotulo="Com quem está">{noHistorico(lead) ? null : lead.donoNome}</Campo>
               <Campo rotulo="Origem">
                 {ROTULO_ORIGEM[lead.origem]}
                 {lead.origemDetalhe ? ` · ${lead.origemDetalhe}` : ''}
@@ -278,6 +280,23 @@ function ProximoPasso({ lead, hoje, onAgendar }: { lead: Lead; hoje: string; onA
           {lead.lembreteVencido
             ? 'Dez dias sem contato — mande uma mensagem para a família.'
             : 'Sem retorno marcado: o lead volta à fila a cada 10 dias sem contato.'}
+        </p>
+        <button
+          type="button"
+          onClick={onAgendar}
+          className="min-h-10 rounded-full border border-border bg-card px-3.5 text-sm font-semibold hover:bg-muted"
+        >
+          Agendar retorno
+        </button>
+      </div>
+    )
+  }
+  if (noHistorico(lead)) {
+    return (
+      <div className="flex flex-wrap items-center gap-3 rounded-cartao border border-border bg-muted/60 px-4 py-3">
+        <p className="min-w-0 flex-1 text-sm">
+          <span className="font-bold">Fora da lista.</span> A repescagem terminou sem fechar. Marcar um retorno, ou
+          corrigir a DPP, traz o lead de volta.
         </p>
         <button
           type="button"

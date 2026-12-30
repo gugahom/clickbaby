@@ -17,6 +17,7 @@ import {
   diaCurto,
   diasEntre,
   estaAberto,
+  noHistorico,
   nomeDoLead,
   somarDias,
   type Lead,
@@ -59,7 +60,8 @@ export function DialogoLead({
   onCriado?: (id: string, jaExistia: boolean) => void
 }) {
   const hoje = hojeNoFuso()
-  const { leads, abrirLead } = useCrm()
+  // TODOS, e não só os que a pessoa vê: o telefone pode estar com a repescagem.
+  const { todosOsLeads, abrirLead } = useCrm()
   const editando = lead !== undefined
   const { data: cadastros } = useCadastros(true)
   const { data: pessoas = [] } = usePessoasDoComercial()
@@ -96,7 +98,7 @@ export function DialogoLead({
   const telefone = normalizarTelefone(d.telefone)
   // Ao editar, só quando o número MUDA: senão o segundo lead de uma família que
   // voltou nunca mais se editaria.
-  const repetido = lead && telefone === lead.telefone ? null : leadComTelefone(leads, d.telefone, lead?.id)
+  const repetido = lead && telefone === lead.telefone ? null : leadComTelefone(todosOsLeads, d.telefone, lead?.id)
   const liberado = repetido?.situacao === 'ganho' && outraGestacao === telefone
   const podeSalvar =
     d.maeNome.trim() !== '' && d.telefone.replace(/\D/g, '').length >= 10 && (!repetido || liberado)
@@ -198,7 +200,11 @@ export function DialogoLead({
           <span className="mt-1 block text-xs text-muted-foreground">
             {prazo
               ? `Prazo da venda: ${diaCurto(prazo)} (DPP − 10)${
-                  diasAtePrazo !== null && diasAtePrazo < 0 ? ' — já passou, o lead nasce na repescagem' : ''
+                  d.dpp < hoje
+                    ? ' — a DPP já passou, o lead nasce na repescagem'
+                    : diasAtePrazo !== null && diasAtePrazo < 0
+                      ? ' — já passou, o lead nasce urgente'
+                      : ''
                 }`
               : 'Sem DPP o lead não tem prazo nem prioridade.'}
           </span>
@@ -298,7 +304,7 @@ function LeadRepetido({
           <p className="font-bold text-atencao-tinta">Lead já cadastrado</p>
           <p className="break-words">
             <strong className="font-semibold">{nomeDoLead(existente)}</strong>
-            {existente.vendedorNome ? ` · com ${existente.vendedorNome}` : ' · sem vendedor'}
+            {existente.donoNome ? ` · com ${existente.donoNome}` : ' · sem vendedor'}
           </p>
         </div>
         <button
@@ -311,7 +317,9 @@ function LeadRepetido({
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
         {estaAberto(existente)
-          ? 'Este telefone já tem um lead em andamento. Continue por ele.'
+          ? noHistorico(existente)
+            ? 'A repescagem deste lead já terminou. Se a conversa voltou, corrija a DPP ou marque um retorno.'
+            : 'Este telefone já tem um lead em andamento. Continue por ele.'
           : fechou
             ? 'Esta família já fechou com a gente.'
             : 'Este lead foi dado como perdido. Se a conversa voltou, reabra pela ficha.'}

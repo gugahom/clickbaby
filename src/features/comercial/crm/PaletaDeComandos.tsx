@@ -1,7 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { IconeAdicionar, IconeLupa, IconeSetaDireita } from '@/components/ui/icones'
-import { hojeNoFuso } from '@/lib/formato'
 import { iniciais } from '@/lib/iniciais'
 import {
   ROTULO_SITUACAO,
@@ -13,7 +12,8 @@ import {
   telefoneLegivel,
   type Lead,
 } from '../lib/leads'
-import { PAGINAS_DO_CRM, caminhoDaPagina } from './navegacao'
+import { useTelas } from '@/features/auth/telas'
+import { PAGINAS_DO_CRM, caminhoDaPagina, paginaVisivel } from './navegacao'
 
 interface Item {
   id: string
@@ -52,6 +52,7 @@ export function PaletaDeComandos({
   const listaId = useId()
   const [texto, setTexto] = useState('')
   const [ativo, setAtivo] = useState(0)
+  const gestao = useTelas().has('equipe')
 
   useEffect(() => {
     const d = ref.current
@@ -62,10 +63,9 @@ export function PaletaDeComandos({
     const termo = normalizarBusca(texto)
     const digitos = texto.replace(/\D/g, '')
 
-    // Sem busca, os mais urgentes — sem os vencidos, que teriam o prazo mais antigo.
-    const hoje = hojeNoFuso()
+    // Sem busca, os mais urgentes — sem o histórico, que teria o prazo mais antigo.
     const daFamilia = (termo === ''
-      ? leads.filter((l) => emTrabalho(l, hoje)).sort(porPrazo).slice(0, 5)
+      ? leads.filter((l) => emTrabalho(l)).sort(porPrazo).slice(0, 5)
       : leads
           .filter(
             (l) =>
@@ -85,7 +85,7 @@ export function PaletaDeComandos({
       executar: () => onAbrirLead(l.id),
     }))
 
-    const paginas = PAGINAS_DO_CRM.filter((p) => termo === '' || normalizarBusca(p.rotulo).includes(termo)).map<Item>(
+    const paginas = PAGINAS_DO_CRM.filter((p) => paginaVisivel(p, gestao) && (termo === '' || normalizarBusca(p.rotulo).includes(termo))).map<Item>(
       (p) => ({
         id: `pagina-${p.id || 'inicio'}`,
         grupo: 'Ir para',
@@ -110,7 +110,7 @@ export function PaletaDeComandos({
         : []
 
     return [...acoes, ...daFamilia, ...paginas]
-  }, [texto, leads, onAbrirLead, onNavegar, onNovoLead])
+  }, [texto, leads, gestao, onAbrirLead, onNavegar, onNovoLead])
 
   const indice = Math.min(ativo, Math.max(0, itens.length - 1))
   const escolhido = itens[indice]

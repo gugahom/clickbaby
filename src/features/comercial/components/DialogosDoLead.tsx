@@ -18,6 +18,7 @@ import {
   nomeDoLead,
   retornoNoDia,
   somarDias,
+  textoDaSaida,
   type CanalContato,
   type Lead,
   type MotivoPerda,
@@ -178,7 +179,7 @@ export function DialogoContato({
         <Quem lead={lead} />
         {naRepescagem && (
           <p className="rounded-md bg-acento-suave px-3 py-2 text-xs font-semibold text-acento-forte">
-            O prazo da venda já passou — este contato conta como repescagem.
+            A DPP já passou — este contato conta como repescagem ({textoDaSaida(lead)}).
           </p>
         )}
         <Escolhas

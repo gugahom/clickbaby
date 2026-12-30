@@ -100,13 +100,24 @@ não nome no código.
 ### Derivado, não guardado (view `leads_do_comercial`, `security_invoker`)
 
 - `prazo_venda` = `dpp − 10 dias` (o 10 mora num lugar só).
-- `prioridade` = normal (>10 dias) · acompanhar (6–10) · atenção (3–5) · urgente (0–2) ·
-  repescagem (passou do prazo) — só em lead aberto. É a legenda da planilha virando conta.
-- **`fase` = venda ou repescagem**, pela data: passou do prazo e não fechou, o lead aparece na
-  fila de quem faz repescagem. **Nada é reescrito pelo relógio** (mesmo argumento do sino e da
-  avaliação de 15 dias); o `vendedor_id` continua dizendo quem teve a venda, e quem trabalhou a
-  repescagem fica nos contatos.
+- `prioridade` = normal (>10 dias) · acompanhar (6–10) · atenção (3–5) · urgente (0–2, e daí até a
+  DPP) · repescagem (passou da DPP) — só em lead aberto. É a legenda da planilha virando conta.
+- **`fase` = venda, repescagem ou histórico**, pela DPP (30/12/2026, ver a linha do tempo abaixo).
+  **Nada é reescrito pelo relógio** (mesmo argumento do sino e da avaliação de 15 dias); o
+  `vendedor_id` continua dizendo quem teve a venda, e quem trabalhou a repescagem fica nos contatos.
 - `ultimo_contato_em`, `total_contatos`, `retorno_atrasado`.
+
+### A linha do tempo do lead (30/12/2026, do gestor)
+
+| Momento | Fase | Na lista de quem |
+|---|---|---|
+| do cadastro até a DPP | venda (o prazo, DPP − 10, só o torna urgente) | o vendedor do hospital |
+| da DPP até 10 dias depois | repescagem | só quem faz a repescagem, e a gestão |
+| depois disso | histórico | ninguém; fica na visão Histórico |
+
+Um retorno marcado para hoje ou depois segura o lead na repescagem até o dia dele, e corrigir a DPP
+o devolve à fase certa. **A venda segue a fase**: fechou na repescagem, conta para quem a faz,
+qualquer que seja o hospital.
 
 ### Histórico
 
@@ -138,7 +149,7 @@ GRANT só de SELECT para `authenticated` (escrita só por RPC); entradas no
 ## 4. O CRM — `/quadro/comercial`
 
 **A meta (18/11/2026, do gestor): um CRM PREMIUM.** Não é uma aba do Quadro: é uma página própria,
-com barra, cabeçalho e busca dela. Para quem é do papel comercial é o sistema inteiro (entra direto
+com barra, cabeçalho e busca dela. Para quem tem a função Vendedor ou Comercial é o sistema inteiro (entra direto
 nele, sem a barra do Quadro); para a gestão, um item da barra lateral, e a logo do CRM leva de volta
 às outras áreas.
 
@@ -163,14 +174,17 @@ sem lucide, sem as cores dele. Os gráficos dele ficam para a página de Desempe
   conversão e a comparação com o mês anterior quando ele tem dado), a **fila de hoje** em cinco
   grupos (retorno atrasado, retorno de hoje, novos, repescagem, sem próximo passo) e a **agenda** dos
   retornos dos próximos sete dias.
-- **Leads** — a planilha como tabela: visões com contagem (Abertos, Sem próximo passo, Urgentes,
-  Repescagem, Fechados, Perdidos, Todos), busca e filtros (maternidade, origem, prioridade,
+- **Leads** — a planilha como tabela: visões com contagem (Para hoje, Em venda, Repescagem,
+  Recorrentes, Sem próximo passo, Urgentes, Atenção, Incompletos, Histórico, Fechados, Perdidos,
+  Todos — Repescagem e Histórico só para quem faz a repescagem e a gestão), busca e filtros (maternidade, origem, prioridade,
   vendedor), colunas que ordenam, 25 por página. No celular vira lista de cartões.
 - **Funil** — colunas por situação (Novos, Em contato, Negociando, e Fechou/Perdido do mês),
   ordenadas pelo próximo passo. Arrastar (só no mouse) abre o MESMO gesto da ficha: registrar
   contato (já com "mandou proposta" em Negociando), fechou, perdido.
 - **Distribuição** — quem atende cada maternidade e quem faz a repescagem. Todo mundo lê; só a tela
   Equipe muda.
+- **Conferir vendas** — as vendas que parecem da repescagem e estão no nome de outra pessoa; a gestão
+  passa para quem vendeu ou confirma.
 - **Em breve**, cada uma dizendo o que vai ser e a fase: Conversas (D), Agenda (B), Pós-venda (B),
   Vendas (F), Desempenho (C), Automações (E), Monte seu pacote (G). Agenda e Pós-venda levam ao lugar
   onde esse trabalho mora hoje (o Calendário e o modo comercial do relatório externo).
@@ -222,7 +236,7 @@ Respondido:
 - **Vendedor por maternidade**: a lista do "Partos 2026" vale para os leads, e **Fátima, Graças e
   Materdei ficam com o Guizão**. Na prática: tudo com o Guizão, menos a Santa Cruz (Rafinha). A
   tela já tem o cadastro ("Quem atende o quê", só para quem tem a tela Equipe) — falta preencher.
-- **Repescagem**: só a Vavá, a partir do prazo (DPP − 10).
+- **Repescagem**: só a Vavá, a partir da DPP e por 10 dias (revisto em 30/12/2026; era do prazo).
 - **"Sem WhatsApp"** é perda (como "já nasceu").
 - **Importação**: os meses passados entram como HISTÓRICO, para o painel de números já nascer com
   comparação; os meses com DPP pela frente entram como leads vivos.
@@ -254,6 +268,9 @@ Falta:
   telefone, um lead: as 591 linhas de NOV/26 a MAR/27 viraram 556 leads (33 telefones repetidos,
   6 com nomes diferentes). O script local que este plano previa virou a tela: assim quem importa é
   a gestão, com a conta dela, e nada passa por `service_role`. Os CSVs continuam fora do repositório.
+- **A função Vendedor e a linha do tempo do lead** (30/12/2026; migrations `20261230200001` e
+  `20261230200002`): o papel, as fases pela DPP, a venda da repescagem para quem a faz e a conferência
+  das vendas antigas.
 
 ---
 
@@ -269,7 +286,7 @@ Decidido com o usuário nesse dia, em cima do que o gestor já tinha dito em 18/
   opcional. O link do contrato também era, e deixou de ser em 30/12/2026 (pedido do gestor): entra
   depois, pelo "Editar caso" ou pelo "Lançar venda".
 - **Criar caso é da tela Comercial** (vendedores e gestão); coordenação e financeiro deixam de
-  criar. Editar e cancelar continuam do ADM.
+  criar. Editar passou a ser também da tela Comercial em 30/12/2026; cancelar continua do ADM.
 - **Caso que já existe não se duplica:** antes de criar, o fechamento mostra os casos parecidos
   (mesmo primeiro nome da mãe, até 60 dias da DPP) e oferece LIGAR a um deles. Ligar a um caso
   sem valor o pede ali mesmo — menos no BIRTH, que é feito antes da venda.

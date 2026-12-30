@@ -57,7 +57,7 @@ select pg_temp.como('comercial.mt@clickbaby.test');
 select public.criar_lead('Mae RECENTE',  '41 99888-0001', pg_temp.hoje() + 90);
 select public.criar_lead('Mae ANTIGA',   '41 99888-0002', pg_temp.hoje() + 90);
 select public.criar_lead('Mae RETORNO',  '41 99888-0003', pg_temp.hoje() + 90);
-select public.criar_lead('Mae REPESCA',  '41 99888-0004', pg_temp.hoje() + 3);
+select public.criar_lead('Mae REPESCA',  '41 99888-0004', pg_temp.hoje() - 3);
 select public.criar_lead('Mae PERDIDA',  '41 99888-0005', pg_temp.hoje() + 90);
 select public.agendar_retorno_do_lead(pg_temp.lead('Mae RETORNO'), now() + interval '2 days');
 select public.marcar_lead_perdido(pg_temp.lead('Mae PERDIDA'), 'nao_quis');

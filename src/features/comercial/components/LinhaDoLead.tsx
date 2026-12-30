@@ -75,7 +75,7 @@ export function LinhaDoLead({
             {!aberto && <PilulaSituacao lead={lead} />}
           </span>
           <span className="mt-0.5 line-clamp-2 text-xs text-muted-foreground sm:line-clamp-1">
-            {[prazo, ROTULO_ORIGEM[lead.origem], contatos, mostrarVendedor ? (lead.vendedorNome ?? 'sem vendedor') : null]
+            {[prazo, ROTULO_ORIGEM[lead.origem], contatos, mostrarVendedor ? (lead.donoNome ?? 'sem vendedor') : null]
               .filter(Boolean)
               .join(' · ')}
           </span>

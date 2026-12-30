@@ -10,22 +10,24 @@ import { LinhaDoLead } from '../components/LinhaDoLead'
 import { DataProvavel, PilulaLembrete, PilulaPrazo, PilulaRetorno, PilulaSituacao } from '../components/Pilulas'
 import { useCrm } from '../crm/contexto'
 import {
-  DIAS_ATE_VENCER,
+  DIAS_DE_REPESCAGEM,
   ORDEM_PRIORIDADE,
   ROTULO_ORIGEM,
   ROTULO_PRIORIDADE,
   contatoSoNaPlanilha,
   distanciaDaDpp,
-  ehVencido,
   emTrabalho,
   estaAberto,
   filaSemCombinados,
   grupoDoHoje,
   haQuantoTempo,
+  incompleto,
   linkDoWhatsapp,
+  noHistorico,
   nomeDoLead,
   normalizarBusca,
   telefoneLegivel,
+  textoDaSaida,
   type Lead,
   type OrigemLead,
 } from '../lib/leads'
@@ -36,16 +38,22 @@ import { agruparPorMes, mesesQueNascemAbertos, resumosPorMes } from '../lib/mese
  * "smart views" do Close e as abas salvas do HubSpot. Nenhuma é guardada: são
  * perguntas fixas que o comercial faz todo dia, e cada uma mostra quantos leads
  * responde.
+ *
+ * A LINHA DO TEMPO ESTÁ NELAS (30/12/2026): Em venda até a DPP, Repescagem nos 10
+ * dias seguintes, Histórico depois. As duas últimas só aparecem para quem faz a
+ * repescagem e para a gestão. INCOMPLETOS são os leads que não andam: sem DPP não
+ * há prazo nem fim, sem vendedor não aparecem na lista de ninguém.
  */
 type Visao =
   | 'hoje'
-  | 'abertos'
+  | 'venda'
   | 'recorrentes'
   | 'sem_passo'
   | 'urgentes'
   | 'atencao'
   | 'repescagem'
-  | 'vencidos'
+  | 'incompletos'
+  | 'historico'
   | 'fechados'
   | 'perdidos'
   | 'todos'
@@ -57,52 +65,73 @@ type Ordem = { coluna: Coluna; direcao: 'asc' | 'desc' }
  * do Início e mora aqui, em grupos (`FilaDeHoje`) — o vendedor dá uma lida na
  * tela inicial e vem para os leads.
  */
-const VISOES: { id: Visao; rotulo: string; filtro: (l: Lead, hoje: string) => boolean; ordem: Ordem }[] = [
+const VISOES: {
+  id: Visao
+  rotulo: string
+  filtro: (l: Lead, hoje: string) => boolean
+  ordem: Ordem
+  /** Só para quem vê a repescagem. */
+  daRepescagem?: true
+}[] = [
   {
     id: 'hoje',
     rotulo: 'Para hoje',
     filtro: (l, hoje) => grupoDoHoje(l, hoje) !== null,
     ordem: { coluna: 'prazo', direcao: 'asc' },
   },
-  { id: 'abertos', rotulo: 'Abertos', filtro: emTrabalho, ordem: { coluna: 'prazo', direcao: 'asc' } },
+  {
+    id: 'venda',
+    rotulo: 'Em venda',
+    filtro: (l) => l.fase === 'venda',
+    ordem: { coluna: 'prazo', direcao: 'asc' },
+  },
+  {
+    // Quem sai primeiro da lista em cima.
+    id: 'repescagem',
+    rotulo: 'Repescagem',
+    filtro: (l) => l.fase === 'repescagem',
+    ordem: { coluna: 'prazo', direcao: 'asc' },
+    daRepescagem: true,
+  },
   {
     id: 'recorrentes',
     rotulo: 'Recorrentes',
-    filtro: (l, hoje) => emTrabalho(l, hoje) && l.lembreteVencido,
+    filtro: (l) => emTrabalho(l) && l.lembreteVencido,
     ordem: { coluna: 'prazo', direcao: 'asc' },
   },
   {
     id: 'sem_passo',
     rotulo: 'Sem próximo passo',
     // O lembrete de 10 dias também é próximo passo (01/12/2026).
-    filtro: (l, hoje) => emTrabalho(l, hoje) && !l.proximoRetornoEm && !l.proximoLembreteEm,
+    filtro: (l) => emTrabalho(l) && !l.proximoRetornoEm && !l.proximoLembreteEm,
     ordem: { coluna: 'prazo', direcao: 'asc' },
   },
   {
     id: 'urgentes',
     rotulo: 'Urgentes',
-    filtro: (l, hoje) => emTrabalho(l, hoje) && l.prioridade === 'urgente',
+    filtro: (l) => l.prioridade === 'urgente',
     ordem: { coluna: 'prazo', direcao: 'asc' },
   },
   {
     id: 'atencao',
     rotulo: 'Atenção',
-    filtro: (l, hoje) => emTrabalho(l, hoje) && l.prioridade === 'atencao',
+    filtro: (l) => l.prioridade === 'atencao',
     ordem: { coluna: 'prazo', direcao: 'asc' },
   },
   {
-    id: 'repescagem',
-    rotulo: 'Repescagem',
-    filtro: (l, hoje) => emTrabalho(l, hoje) && l.fase === 'repescagem',
-    ordem: { coluna: 'prazo', direcao: 'asc' },
+    id: 'incompletos',
+    rotulo: 'Incompletos',
+    filtro: incompleto,
+    ordem: { coluna: 'entrada', direcao: 'desc' },
   },
   {
-    // Passou de 15 dias da DPP (17/12/2026): fora da fila e das outras visões de
-    // trabalho, à mão para conferir e encerrar. O que venceu por último em cima.
-    id: 'vencidos',
-    rotulo: 'Vencidos',
-    filtro: ehVencido,
+    // A repescagem acabou sem fechar: fora da lista de todos, à mão para conferir
+    // e encerrar. O que saiu por último em cima.
+    id: 'historico',
+    rotulo: 'Histórico',
+    filtro: noHistorico,
     ordem: { coluna: 'prazo', direcao: 'desc' },
+    daRepescagem: true,
   },
   {
     id: 'fechados',
@@ -161,9 +190,10 @@ function valorDaColuna(l: Lead, c: Coluna): string | null {
  * fila, porque oito colunas não cabem em 375px.
  */
 export function LeadsDoCrm() {
-  const { visiveis, carregando, escopo, hoje, comercial, leadAberto, abrirLead, registrarContato } = useCrm()
+  const { visiveis, veRepescagem, carregando, escopo, hoje, comercial, leadAberto, abrirLead, registrarContato } = useCrm()
   const [params, setParams] = useSearchParams()
-  const visao = VISOES.find((v) => v.id === params.get('visao')) ?? VISOES[0]!
+  const daUrl = VISOES.find((v) => v.id === params.get('visao'))
+  const visao = daUrl && (veRepescagem || !daUrl.daRepescagem) ? daUrl : VISOES[0]!
 
   const [busca, setBusca] = useState('')
   const [maternidades, setMaternidades] = useState<string[]>([])
@@ -177,13 +207,14 @@ export function LeadsDoCrm() {
 
   const ordem = ordemEscolhida ?? visao.ordem
   const comVendedor = escopo === 'equipe'
-  const vencidos = visiveis.filter((l) => ehVencido(l, hoje)).length
+  const emVenda = visiveis.filter((l) => l.fase === 'venda').length
+  const naRepescagem = visiveis.filter((l) => l.fase === 'repescagem').length
 
   const siglas = useMemo(() => [...new Set(visiveis.map((l) => l.maternidadeSigla ?? '—'))].sort(), [visiveis])
   const opcoesDeVendedor = useMemo(
     () => [
       ...comercial.map((p) => ({ valor: p.id, rotulo: p.nome })),
-      ...(visiveis.some((l) => l.vendedorId === null) ? [{ valor: SEM_VENDEDOR, rotulo: 'Sem vendedor' }] : []),
+      ...(visiveis.some((l) => l.donos.length === 0) ? [{ valor: SEM_VENDEDOR, rotulo: 'Sem vendedor' }] : []),
     ],
     [comercial, visiveis],
   )
@@ -201,7 +232,7 @@ export function LeadsDoCrm() {
         (maternidades.length === 0 || maternidades.includes(l.maternidadeSigla ?? '—')) &&
         (origens.length === 0 || origens.includes(l.origem)) &&
         (prioridades.length === 0 || (l.prioridade !== null && prioridades.includes(l.prioridade))) &&
-        (!comVendedor || vendedores.length === 0 || vendedores.includes(l.vendedorId ?? SEM_VENDEDOR)),
+        (!comVendedor || vendedores.length === 0 || (l.donos.length === 0 ? [SEM_VENDEDOR] : l.donos).some((d) => vendedores.includes(d))),
     )
   }, [visiveis, busca, maternidades, origens, prioridades, vendedores, comVendedor])
 
@@ -224,7 +255,7 @@ export function LeadsDoCrm() {
     () => agruparPorMes(visao.id === 'hoje' ? filaSemCombinados(linhas, hoje) : linhas, mesesDesc ? 'desc' : 'asc'),
     [linhas, visao, hoje, mesesDesc],
   )
-  const resumos = useMemo(() => resumosPorMes(filtrados, hoje), [filtrados, hoje])
+  const resumos = useMemo(() => resumosPorMes(filtrados), [filtrados])
   const nascemAbertos = useMemo(() => mesesQueNascemAbertos(meses, hoje), [meses, hoje])
   // Quem busca ou filtra quer ver o que achou, e não meses fechados com um número.
   const procurando =
@@ -271,19 +302,19 @@ export function LeadsDoCrm() {
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight md:text-[28px]">Leads</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {visiveis.length} {visiveis.length === 1 ? 'lead' : 'leads'} {escopo === 'meus' ? 'na sua carteira' : 'da equipe'}
-            {' · '}
-            {visiveis.filter((l) => emTrabalho(l, hoje)).length} abertos
-            {vencidos > 0 && ` · ${vencidos} ${vencidos === 1 ? 'vencido' : 'vencidos'}`}
+            {escopo === 'meus' ? 'Na sua carteira: ' : 'Da equipe: '}
+            {emVenda} em venda
+            {naRepescagem > 0 && ` · ${naRepescagem} na repescagem`}
             {' · separados pelo mês da DPP'}
           </p>
         </div>
       </header>
 
-      {/* As visões, como abas com contagem. Rolam de lado no celular. */}
+      {/* As visões, como abas com contagem. Rolam de lado no celular; no computador,
+          a que não couber desce para a segunda linha — escondida, ninguém a acha. */}
       <div className="-mx-4 mt-5 overflow-x-auto px-4 md:mx-0 md:px-0">
-        <div role="tablist" aria-label="Visões dos leads" className="flex min-w-max border-b border-border">
-          {VISOES.map((v) => {
+        <div role="tablist" aria-label="Visões dos leads" className="flex min-w-max border-b border-border md:min-w-0 md:flex-wrap">
+          {VISOES.filter((v) => veRepescagem || !v.daRepescagem).map((v) => {
             const n = filtrados.filter((l) => v.filtro(l, hoje)).length
             const ativa = v.id === visao.id
             return (
@@ -358,10 +389,16 @@ export function LeadsDoCrm() {
         />
       </div>
 
-      {visao.id === 'vencidos' && linhas.length > 0 && (
+      {visao.id === 'historico' && linhas.length > 0 && (
         <p className="mt-4 text-sm text-muted-foreground">
-          A data provável passou há mais de {DIAS_ATE_VENCER} dias, por isso saíram da fila. Se a data mudou, corrija a DPP
-          na ficha; se já nasceu ou não fechou, marque como perdido.
+          Os {DIAS_DE_REPESCAGEM} dias de repescagem acabaram sem fechar, e eles saíram da lista de todos. Se a data
+          mudou, corrija a DPP na ficha e o lead volta; se já nasceu ou não fechou, marque como perdido.
+        </p>
+      )}
+      {visao.id === 'incompletos' && linhas.length > 0 && (
+        <p className="mt-4 text-sm text-muted-foreground">
+          Falta a DPP ou quem atende. Sem DPP o lead não tem prazo nem fim; sem ninguém com ele, não aparece na lista
+          de nenhum vendedor. Abra a ficha e complete.
         </p>
       )}
 
@@ -617,7 +654,7 @@ function LinhaDaTabela({
         {aberto && lead.dpp && (
           <span className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
             {lead.dpp < hoje ? (
-              distanciaDaDpp(lead.dpp, hoje)
+              [distanciaDaDpp(lead.dpp, hoje), textoDaSaida(lead)].filter(Boolean).join(' · ')
             ) : (
               <>
                 prazo <PilulaPrazo lead={lead} />
@@ -631,7 +668,7 @@ function LinhaDaTabela({
       </td>
       <td className="px-3 py-2.5 font-mono text-xs font-bold text-muted-foreground">{lead.maternidadeSigla ?? '—'}</td>
       <td className="px-3 py-2.5 whitespace-nowrap">
-        {!aberto ? (
+        {!aberto || (noHistorico(lead) && !lead.proximoRetornoEm) ? (
           <span className="text-muted-foreground">—</span>
         ) : lead.proximoRetornoEm ? (
           <PilulaRetorno quando={lead.proximoRetornoEm} hoje={hoje} />
@@ -650,8 +687,8 @@ function LinhaDaTabela({
       </td>
       <td className="hidden px-3 py-2.5 text-muted-foreground 2xl:table-cell">{ROTULO_ORIGEM[lead.origem]}</td>
       {comVendedor && (
-        <td className="hidden px-3 py-2.5 whitespace-nowrap lg:table-cell">
-          {lead.vendedorNome ?? <span className="text-muted-foreground">sem vendedor</span>}
+        <td className="hidden max-w-36 truncate px-3 py-2.5 lg:table-cell" title={lead.donoNome ?? undefined}>
+          {lead.donoNome ?? <span className="text-muted-foreground">sem vendedor</span>}
         </td>
       )}
       <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>

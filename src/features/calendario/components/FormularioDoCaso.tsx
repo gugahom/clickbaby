@@ -21,6 +21,7 @@ import type { TermoStatus } from '@/features/quadro/types'
 import { usePodeVenda } from '@/features/vendas/podeVenda'
 import { usePrecoDoPacote, useVendaDoCaso } from '@/features/vendas/api/useVendaDoCaso'
 import { useQuemVende } from '@/features/vendas/api/useQuemVende'
+import { useVendedorDoFechamento } from '@/features/comercial/api/useLeads'
 import { EditorDaVenda } from '@/features/vendas/components/EditorDaVenda'
 import { VENDA_INTOCADA, mudancaDaVenda, tabelaAplicavel, type EstadoDaVenda } from '@/features/vendas/lib/vendas'
 
@@ -187,6 +188,8 @@ function FormularioDoCaso({
   const ocupado = criar.isPending || editar.isPending || fechar.isPending
   const podeVenda = usePodeVenda()
   const { creditaveis } = useQuemVende()
+  // DE QUEM É A VENDA, fechando um lead (30/12/2026): na repescagem, de quem a faz.
+  const donoDaVenda = useVendedorDoFechamento(lead?.id ?? null)
   const vendaAtual = useVendaDoCaso(caso?.id ?? null, podeVenda)
   const [estadoDaVenda, setEstadoDaVenda] = useState<EstadoDaVenda>(VENDA_INTOCADA)
   // O PREÇO DA TABELA (27/10/2026), pelo pacote e pela maternidade escolhidos.
@@ -203,6 +206,7 @@ function FormularioDoCaso({
         entraSozinho: caso === undefined,
         linhas: vendaAtual.data?.linhas ?? [],
         creditaveis,
+        padrao: donoDaVenda.data?.id ?? null,
       })
     : null
 
@@ -578,6 +582,7 @@ function FormularioDoCaso({
               onMudar={setEstadoDaVenda}
               tabela={tabelaDaVenda}
               entraSozinho={caso === undefined}
+              padrao={donoDaVenda.data ?? null}
             />
           </div>
         )}

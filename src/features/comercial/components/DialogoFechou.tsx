@@ -9,7 +9,13 @@ import { invalidarVendas, salvarVendaDoCaso, usePrecoDoPacote, useVendaDoCaso } 
 import { useQuemVende } from '@/features/vendas/api/useQuemVende'
 import { EditorDaVenda } from '@/features/vendas/components/EditorDaVenda'
 import { VENDA_INTOCADA, mudancaDaVenda, tabelaAplicavel, type EstadoDaVenda } from '@/features/vendas/lib/vendas'
-import { useCasosParecidos, useMarcarGanho, useMarcarGanhoSemCaso, type CasoParecido } from '../api/useLeads'
+import {
+  useCasosParecidos,
+  useMarcarGanho,
+  useMarcarGanhoSemCaso,
+  useVendedorDoFechamento,
+  type CasoParecido,
+} from '../api/useLeads'
 import { diaCurto, nomeDoLead, type Lead } from '../lib/leads'
 
 /**
@@ -161,6 +167,10 @@ function DialogoLigar({
   const cadastros = useCadastros(true)
   const atual = useVendaDoCaso(caso.id, true)
   const { creditaveis } = useQuemVende()
+  // Na repescagem a venda é de quem a faz. Ligar lança a venda pela porta avulsa,
+  // que só a gestão usa no nome de outra pessoa: para os outros é de quem fecha.
+  const dono = useVendedorDoFechamento(lead.id)
+  const padrao = dono.data && creditaveis.has(dono.data.id) ? dono.data : null
   const preco = usePrecoDoPacote(editavel.data?.pacoteId ?? null, editavel.data?.maternidadeId ?? null, true)
   const [estado, setEstado] = useState<EstadoDaVenda>(VENDA_INTOCADA)
   const [salvando, setSalvando] = useState(false)
@@ -176,12 +186,13 @@ function DialogoLigar({
     entraSozinho: true,
     linhas: atual.data?.linhas ?? [],
     creditaveis,
+    padrao: padrao?.id ?? null,
   })
   const m = venda.mudanca
   const temPacote =
     (atual.data?.linhas.some((l) => l.item === 'pacote' && !(m?.removidas ?? []).includes(l.id)) ?? false) ||
     (m?.novas.some((n) => n.item === 'pacote') ?? false)
-  const carregando = atual.isPending || editavel.isPending || cadastros.isPending
+  const carregando = atual.isPending || editavel.isPending || cadastros.isPending || dono.isPending
   const falta = [
     venda.falta,
     !ehBirth && !temPacote && 'o valor do pacote na venda',
@@ -242,6 +253,7 @@ function DialogoLigar({
           onMudar={setEstado}
           tabela={tabela}
           entraSozinho
+          padrao={padrao}
         />
         {falta.length > 0 && !carregando && (
           <p className={clsx('text-sm font-semibold', venda.falta ? 'text-atrasado' : 'text-muted-foreground')}>

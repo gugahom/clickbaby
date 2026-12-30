@@ -4,6 +4,7 @@ import { Alerta } from '@/components/ui/Alerta'
 import { Dropdown } from '@/components/ui/Dropdown'
 import { useTelas } from '@/features/auth/telas'
 import { useCadastros } from '@/features/quadro/api/useCadastros'
+import { DIAS_DE_REPESCAGEM } from '../lib/leads'
 import {
   useDefinirVendedor,
   useMarcarRepescagem,
@@ -102,8 +103,9 @@ export function ConfiguracoesDoCrm() {
           Quem faz a repescagem
         </h2>
         <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
-          Passou o prazo da venda (DPP − 10) sem fechar, o lead sai da carteira do vendedor e entra na de quem está
-          marcado aqui. Sem ninguém marcado, ele continua com o vendedor.
+          Passou a DPP sem fechar, o lead sai da carteira do vendedor e entra na de quem está marcado aqui, por{' '}
+          {DIAS_DE_REPESCAGEM} dias. Só quem está marcado, e a gestão, vê a repescagem — e a venda fechada nela conta
+          para quem a faz. Sem ninguém marcado, o lead continua com o vendedor.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           {quemRecebe.map((p) =>

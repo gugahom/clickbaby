@@ -86,6 +86,12 @@ export function useLeads() {
                 encerradoNaPlanilha: l.encerrado_na_planilha ?? false,
                 proximoLembreteEm: l.proximo_lembrete_em,
                 lembreteVencido: l.lembrete_vencido ?? false,
+                diasParaSair: l.dias_para_sair,
+                encerradoNaRepescagem: l.encerrado_na_repescagem ?? false,
+                // Quem faz a repescagem entra por cima, no layout (`comDono`).
+                donos: l.vendedor_id ? [l.vendedor_id] : [],
+                donoNome: l.vendedor_nome,
+                comRepescagem: false,
               },
             ]
           : [],
@@ -135,13 +141,21 @@ export interface VendedorDaMaternidade {
 /**
  * QUEM É DO COMERCIAL, para os filtros (16/12/2026, pedido do gestor: "apenas
  * as pessoas do comercial"). Ter a tela não basta: a gestão a tem por padrão, e
- * os nomes dela enchiam a lista sem ninguém ali vender. Entra quem tem a tela e
- * não é da gestão — e, da gestão, só quem atende uma maternidade ou faz a
- * repescagem, que é quem tem carteira.
+ * os nomes dela enchiam a lista sem ninguém ali vender.
+ *
+ * DESDE 30/12/2026 QUEM VENDE TEM FUNÇÃO PRÓPRIA, "Vendedor": entra quem é
+ * vendedor, atende uma maternidade ou faz a repescagem — os três jeitos de ter
+ * carteira. Enquanto ninguém tiver a função, vale a regra de antes: quem tem a
+ * tela e não é da gestão.
  */
 export function doComercial(pessoas: PessoaDoComercial[], vendedores: VendedorDaMaternidade[]): PessoaDoComercial[] {
   const atende = new Set(vendedores.map((v) => v.pessoaId))
-  return pessoas.filter((p) => p.podeReceber && (p.papel !== 'gestao' || p.fazRepescagem || atende.has(p.id)))
+  const haVendedores = pessoas.some((p) => p.podeReceber && p.papel === 'vendedor')
+  return pessoas.filter(
+    (p) =>
+      p.podeReceber &&
+      (p.fazRepescagem || atende.has(p.id) || (haVendedores ? p.papel === 'vendedor' : p.papel !== 'gestao')),
+  )
 }
 
 export function useVendedoresDasMaternidades() {
@@ -410,6 +424,32 @@ export function useCasosParecidos(leadId: string) {
         maternidade: c.maternidade,
         situacao: c.situacao,
       }))
+    },
+  })
+}
+
+/** A quem conta a venda deste lead, se ninguém escolher outra pessoa. */
+export interface VendedorDoFechamento {
+  id: string
+  nome: string
+  naRepescagem: boolean
+}
+
+/**
+ * DE QUEM É A VENDA, antes de salvar (30/12/2026): passada a DPP, de quem faz a
+ * repescagem — feche quem fechar. A regra mora no banco, que decide igual em
+ * `fechar_lead`; aqui ela só aparece antes.
+ */
+export function useVendedorDoFechamento(leadId: string | null) {
+  return useQuery({
+    queryKey: [...CHAVE, 'vendedor-do-fechamento', leadId],
+    enabled: leadId !== null,
+    staleTime: 0,
+    queryFn: async (): Promise<VendedorDoFechamento | null> => {
+      const { data, error } = await supabase.rpc('vendedor_do_fechamento', { p_lead_id: leadId ?? '' })
+      if (error) throw new Error(error.message)
+      const v = data[0]
+      return v ? { id: v.pessoa_id, nome: v.nome, naRepescagem: v.na_repescagem } : null
     },
   })
 }

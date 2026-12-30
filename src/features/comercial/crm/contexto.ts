@@ -13,8 +13,15 @@ import type { Lead, ResultadoContato } from '../lib/leads'
 export type Escopo = 'meus' | 'equipe'
 
 export interface ContextoDoCrm {
-  /** Todos os leads que a RLS deixa ver. */
+  /**
+   * Os leads que a pessoa TRABALHA: quem não faz a repescagem nem é da gestão não
+   * vê o que passou da DPP (30/12/2026).
+   */
   leads: Lead[]
+  /** Todos, sem esse corte — só para saber que um telefone já está cadastrado. */
+  todosOsLeads: Lead[]
+  /** Vê a repescagem e o histórico: quem a faz, ou a gestão. */
+  veRepescagem: boolean
   /** Os da lente escolhida — "Meus" ou "Equipe". */
   visiveis: Lead[]
   carregando: boolean

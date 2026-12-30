@@ -18,6 +18,7 @@ import { AgendaDoCrm } from '@/features/comercial/paginas/AgendaDoCrm'
 import { ConfiguracoesDoCrm } from '@/features/comercial/paginas/ConfiguracoesDoCrm'
 import { ImportarDoCrm } from '@/features/comercial/paginas/ImportarDoCrm'
 import { MetasDoCrm } from '@/features/comercial/paginas/MetasDoCrm'
+import { ConferirVendas } from '@/features/comercial/paginas/ConferirVendas'
 import { EmBreveDoCrm } from '@/features/comercial/paginas/EmBreveDoCrm'
 
 /**
@@ -104,6 +105,7 @@ export const router = createBrowserRouter(
                 { path: 'configuracoes', element: <ConfiguracoesDoCrm /> },
                 { path: 'importar', element: <ImportarDoCrm /> },
                 { path: 'metas', element: <MetasDoCrm /> },
+                { path: 'conferir', element: <ConferirVendas /> },
                 // As páginas que ainda não chegaram — ver `navegacao.ts`.
                 { path: ':pagina', element: <EmBreveDoCrm /> },
               ],

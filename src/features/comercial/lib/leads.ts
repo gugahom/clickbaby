@@ -19,7 +19,13 @@ export type CanalContato = Enums['canal_contato_lead']
 export type ResultadoContato = Enums['resultado_contato_lead']
 
 export type Prioridade = 'normal' | 'acompanhar' | 'atencao' | 'urgente' | 'repescagem'
-export type FaseDoLead = 'venda' | 'repescagem'
+/**
+ * A LINHA DO TEMPO DO LEAD (30/12/2026, o gestor: "ele tem um início, um meio e um
+ * fim"). VENDA até o dia da DPP, com o vendedor da maternidade; REPESCAGEM nos 10
+ * dias seguintes, só com quem a faz; HISTÓRICO depois, fora da lista de todos.
+ * Quem calcula é o banco (`fase_de_hoje_do_lead`): corrigir a DPP o traz de volta.
+ */
+export type FaseDoLead = 'venda' | 'repescagem' | 'historico'
 
 export interface Lead {
   id: string
@@ -65,6 +71,18 @@ export interface Lead {
    */
   proximoLembreteEm: string | null
   lembreteVencido: boolean
+  /** Quantos dias de repescagem ainda faltam; negativo depois dela. */
+  diasParaSair: number | null
+  /** Fechou ou se perdeu depois da DPP: é da repescagem, e não do vendedor. */
+  encerradoNaRepescagem: boolean
+  /**
+   * COM QUEM O LEAD ESTÁ, que não é sempre o `vendedorId`: passada a DPP, é quem
+   * faz a repescagem (`comDono`). Vazio = com ninguém.
+   */
+  donos: string[]
+  donoNome: string | null
+  /** Quem está com ele é a repescagem, e não o vendedor (`comDono`). */
+  comRepescagem: boolean
 }
 
 export const ROTULO_ORIGEM: Record<OrigemLead, string> = {
@@ -121,8 +139,8 @@ export const DESCRICAO_PRIORIDADE: Record<Prioridade, string> = {
   normal: 'Mais de 10 dias até o prazo',
   acompanhar: '6 a 10 dias até o prazo',
   atencao: '3 a 5 dias até o prazo',
-  urgente: '0 a 2 dias até o prazo',
-  repescagem: 'O prazo passou sem fechar',
+  urgente: 'Até 2 dias para o prazo, ou o prazo já passou',
+  repescagem: 'A DPP passou sem fechar',
 }
 
 /** A ordem da legenda: do mais apertado ao mais folgado. */
@@ -214,8 +232,16 @@ export function distanciaDaDpp(dpp: string, hoje: string): string {
   return d === -1 ? 'ontem' : `há ${-d} dias`
 }
 
-/** O prazo em palavras: "prazo em 4 dias", "prazo hoje", "prazo passou há 2 dias". */
+/**
+ * O que corre para este lead, em palavras: na venda, o prazo ("prazo em 4 dias",
+ * "prazo passou há 2 dias"); na repescagem, quanto falta para ele sair da lista.
+ */
 export function textoDoPrazo(lead: Lead): string | null {
+  if (lead.fase === 'repescagem') {
+    const saida = textoDaSaida(lead)
+    return saida ? `na repescagem, ${saida}` : 'na repescagem'
+  }
+  if (lead.fase === 'historico') return 'fora da lista'
   if (lead.diasParaPrazo === null) return null
   const d = lead.diasParaPrazo
   if (d === 0) return 'prazo hoje'
@@ -226,31 +252,47 @@ export function textoDoPrazo(lead: Lead): string | null {
 }
 
 // ---------------------------------------------------------------------------
-// O LEAD VENCIDO
+// O FIM DA LINHA DO TEMPO
 // ---------------------------------------------------------------------------
 
 /**
- * QUINZE DIAS DEPOIS DA DPP O LEAD VENCE (17/12/2026, pedido do gestor): a fila
- * de hoje contava gente cujo bebê já tinha nascido havia meses. Os quinze dias
- * são a folga de um parto que atrasa — até lá a repescagem ainda chama.
- *
- * É UMA CONTA, e não um estado guardado: nada encerra o lead sozinho, ele só
- * muda de lista (a visão "Vencidos"). Trocar a DPP o traz de volta.
+ * Quantos dias depois da DPP o lead fica na repescagem — espelho de
+ * `dias_de_repescagem()`, aqui só para os TEXTOS: a conta é do banco. Eram 15
+ * dias (17/12/2026), e o gestor fechou em 10 (30/12/2026).
  */
-export const DIAS_ATE_VENCER = 15
+export const DIAS_DE_REPESCAGEM = 10
 
-export function ehVencido(lead: Lead, hoje: string): boolean {
-  if (!estaAberto(lead) || !lead.dpp) return false
-  const limite = somarDias(lead.dpp, DIAS_ATE_VENCER)
-  if (hoje <= limite) return false
-  // Um retorno marcado para DEPOIS do limite é alguém decidindo continuar com a
-  // família: a promessa vale mais que a regra. O retorno antigo, esquecido, não.
-  return !(lead.proximoRetornoEm && diaDoInstante(lead.proximoRetornoEm) > limite)
+/**
+ * SAIU DA LISTA DE TODOS: a repescagem acabou sem fechar. Nada encerra o lead
+ * sozinho — ele só espera em Leads → Histórico, à mão de quem faz a repescagem
+ * e da gestão.
+ */
+export function noHistorico(lead: Lead): boolean {
+  return lead.fase === 'historico'
 }
 
-/** Aberto e ainda no prazo de trabalhar — o que entra nas listas do dia a dia. */
-export function emTrabalho(lead: Lead, hoje: string): boolean {
-  return estaAberto(lead) && !ehVencido(lead, hoje)
+/** Quanto falta para o lead sair da repescagem — e, com ela, da lista. */
+export function textoDaSaida(lead: Lead): string | null {
+  if (lead.fase !== 'repescagem' || lead.diasParaSair === null) return null
+  // Passou dos 10 dias e continua: foi a família que pediu para ligar depois.
+  if (lead.diasParaSair < 0) return 'até o retorno'
+  if (lead.diasParaSair === 0) return 'último dia'
+  return lead.diasParaSair === 1 ? 'mais 1 dia' : `mais ${lead.diasParaSair} dias`
+}
+
+/** Aberto e ainda sendo trabalhado — o que entra nas listas do dia a dia. */
+export function emTrabalho(lead: Lead): boolean {
+  return estaAberto(lead) && !noHistorico(lead)
+}
+
+/**
+ * O LEAD QUE NÃO ANDA (30/12/2026, o gestor: "tem muitos leads que ficam meio à
+ * toa"). Sem DPP ele não tem prazo, nem repescagem, nem fim; sem ninguém com
+ * ele, não aparece na lista de vendedor nenhum. Os dois se resolvem completando
+ * a ficha.
+ */
+export function incompleto(lead: Lead): boolean {
+  return emTrabalho(lead) && (lead.dpp === null || lead.donos.length === 0)
 }
 
 // ---------------------------------------------------------------------------
@@ -274,12 +316,12 @@ export const GRUPOS_DO_HOJE: { id: GrupoDoHoje; titulo: string; ajuda: string }[
   { id: 'hoje', titulo: 'Retorno para hoje', ajuda: 'Combinado para hoje.' },
   { id: 'novo', titulo: 'Novos', ajuda: 'Ainda ninguém falou com a família.' },
   { id: 'recorrente', titulo: 'Recorrentes', ajuda: 'Dez dias sem contato — mande uma mensagem para a família.' },
-  { id: 'repescagem', titulo: 'Repescagem', ajuda: 'O prazo passou e a repescagem ainda não chamou.' },
+  { id: 'repescagem', titulo: 'Repescagem', ajuda: 'A DPP passou e a repescagem ainda não chamou.' },
   { id: 'sem_passo', titulo: 'Sem próximo passo', ajuda: 'Já houve contato, mas nenhum retorno está marcado.' },
 ]
 
 export function grupoDoHoje(lead: Lead, hoje: string): GrupoDoHoje | null {
-  if (!emTrabalho(lead, hoje)) return null
+  if (!emTrabalho(lead)) return null
   if (lead.proximoRetornoEm) {
     const dia = diaDoInstante(lead.proximoRetornoEm)
     if (dia < hoje) return 'atrasado'
@@ -331,13 +373,23 @@ export function porPrazo(a: Lead, b: Lead): number {
 }
 
 /**
- * "MEUS" é a fila de quem vende. Na fase de venda, o lead é do vendedor dele;
- * passou do prazo, é de quem faz a repescagem — e, enquanto ninguém estiver
- * marcado para isso, continua com o vendedor, para nenhum lead ficar órfão.
+ * COM QUEM CADA LEAD ESTÁ (30/12/2026). Até a DPP, com o vendedor dele; passada a
+ * DPP — e nos que fecharam ou se perderam depois dela —, com quem faz a
+ * repescagem, que atende todas as maternidades. Enquanto ninguém estiver marcado
+ * para a repescagem, continua com o vendedor: nenhum lead fica órfão.
  */
-export function ehMeu(lead: Lead, pessoaId: string, euFacoRepescagem: boolean, alguemFazRepescagem: boolean): boolean {
-  if (lead.fase === 'repescagem' && alguemFazRepescagem) return euFacoRepescagem
-  return lead.vendedorId === pessoaId
+export function comDono(leads: Lead[], quemFazRepescagem: { id: string; nome: string }[]): Lead[] {
+  if (quemFazRepescagem.length === 0) return leads
+  const donos = quemFazRepescagem.map((p) => p.id)
+  const donoNome = quemFazRepescagem.map((p) => p.nome).join(' e ')
+  return leads.map((l) =>
+    l.fase === 'repescagem' || l.fase === 'historico' || l.encerradoNaRepescagem ? { ...l, donos, donoNome, comRepescagem: true } : l,
+  )
+}
+
+/** "MEUS" é a fila de quem vende. */
+export function ehMeu(lead: Lead, pessoaId: string): boolean {
+  return lead.donos.includes(pessoaId)
 }
 
 // ---------------------------------------------------------------------------

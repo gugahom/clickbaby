@@ -255,7 +255,7 @@ Não existe usuário do tipo "fotógrafa" ou "editora". As mesmas pessoas circul
 funções — nos dados históricos, a mesma pessoa aparece em campo, em edição de foto e em
 edição de vídeo no mesmo mês. Toda pessoa é um **operador**; a função se define pela etapa
 que ela executa. Papéis de sistema (`papel_sistema`) existem apenas para permissões
-administrativas (comercial, atendimento, financeiro, gestão, coordenacao).
+administrativas (comercial, vendedor, atendimento, financeiro, gestão, coordenacao).
 
 **O RÓTULO NA TELA É OUTRA COISA.** Desde 03/09/2026, a pedido do gestor, `operador`
 aparece como **"Fotógrafo(a)"** — é como a empresa chama essas pessoas, e a seção 2 manda
@@ -425,8 +425,8 @@ mover_fase_de_campo(p_caso_etapa_id, p_fase)     -- só entrada e nascimento; qu
 
 -- caso
 criar_caso(p_mae_nome, p_bebe_nome, p_pacote_id, p_maternidade_id, p_previsao_em, p_click_home) -- pelo calendário; tela Comercial (24/11/2026; antes adm)
-editar_caso(p_caso_id, p_mae_nome, p_bebe_nome, p_pacote_id, p_maternidade_id, p_previsao_em, p_click_home) -- idem; o Google acompanha (30/09/2026); desmarcar New Born/Foto/Livro dispensa (30/11/2026)
-registrar_termo(p_caso_id, p_termo)              -- termo de uso de imagem; atendimento/adm
+editar_caso(p_caso_id, p_mae_nome, p_bebe_nome, p_pacote_id, p_maternidade_id, p_previsao_em, p_click_home) -- idem; o Google acompanha (30/09/2026); desmarcar New Born/Foto/Livro dispensa (30/11/2026); adm ou tela Comercial (30/12/2026)
+registrar_termo(p_caso_id, p_termo)              -- termo de uso de imagem; atendimento/adm ou tela Comercial
 registrar_avaliacao(p_caso_id)                   -- avaliação da família; atendimento/adm
 mover_para_uti(p_caso_id) / retornar_da_uti(p_caso_id)  -- congela o SLA
 registrar_entregavel(p_caso_id, p_tipo, p_url)
@@ -436,6 +436,7 @@ remover_entregavel(p_entregavel_id, p_motivo)           -- link errado; confirma
 registrar_venda_do_caso(p_caso_id, p_item, p_valor, p_descricao, p_forma, p_parcelas, p_valor_parcela) -- valor no Pix + "até Nx de tanto" no cartão (27/10/2026); p_forma é das linhas de 26/10
 remover_venda_do_caso(p_venda_id)                -- não existe editar
 corrigir_vendedor_da_venda(p_venda_id, p_vendido_por) -- só QUEM VENDEU; gestão (tela Equipe) (18/12/2026)
+vendas_para_conferir() / conferir_vendedor_do_caso(p_caso_id, p_vendido_por) -- vendas da repescagem no nome de outra pessoa; telas Comercial E Equipe (30/12/2026)
 definir_contrato_do_caso(p_caso_id, p_url)       -- em branco tira; o link não vai para eventos
 definir_autorizacao_da_maternidade(p_caso_id, p_url) -- o link da HNSG (maternidades.pede_autorizacao); idem (10/12/2026)
 
@@ -447,6 +448,7 @@ agendar_retorno_do_lead(p_lead_id, p_quando) / passar_lead(p_lead_id, p_para_pes
 marcar_lead_perdido(p_lead_id, p_motivo, p_texto) / marcar_lead_ganho(p_lead_id, p_caso_id) / reabrir_lead(p_lead_id, p_motivo)
 fechar_lead(p_lead_id, ..., p_vendas, p_contrato, ...) -- cria o caso + venda + contrato e fecha o lead, numa transação (24/11/2026)
 casos_parecidos_do_lead(p_lead_id)              -- o caso que já está na agenda, para ligar em vez de duplicar
+vendedor_do_fechamento(p_lead_id)               -- de quem é a venda: na repescagem, de quem a faz (30/12/2026)
 definir_vendedor_da_maternidade(p_maternidade_id, p_pessoa_id) -- tela Equipe
 
 -- a importação da planilha PAINEL DE VENDAS (01/12/2026; ver seção 13) — telas Comercial E Equipe
@@ -2393,13 +2395,31 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
   (marca na pessoa, como as do sino do New Born).
   **O QUE SE CALCULA mora na view `leads_do_comercial`**: prazo = DPP − `dias_de_prazo_da_venda()`
   (10 — 142 de 142 linhas da planilha), a prioridade da legenda dela (normal >10 dias, acompanhar
-  6–10, atenção 3–5, urgente 0–2, repescagem passou do prazo) e a FASE (venda ou repescagem).
-  Nenhum job move lead de fase: passou do prazo sem fechar, ele aparece na fila da repescagem; o
-  `vendedor_id` continua dizendo quem teve a venda.
+  6–10, atenção 3–5, urgente do 2º dia antes do prazo até a DPP) e a FASE — ver "A LINHA DO TEMPO DO
+  LEAD", logo abaixo. Nenhum job move lead de fase; o `vendedor_id` continua dizendo quem teve a venda.
   **`eventos` ganhou `lead_id`**, e a policy de leitura esconde essas linhas de quem não tem a
   tela Comercial. Payload com ids e motivos — telefone, nome e nota nunca.
   "Já nasceu" e "sem WhatsApp" são PERDA (decisão do gestor). A origem `vendedor` é o
   "CELL GUI / CELL RAFA" da planilha **[a confirmar com o gestor]**.
+  **A LINHA DO TEMPO DO LEAD** (30/12/2026, pedido do gestor, migration `20261230200002`): início,
+  meio e fim. Cadastrado com a DPP, ele entra na lista do VENDEDOR DO HOSPITAL e fica lá até a DPP
+  (**venda**); passada a DPP, sai dessa lista e entra na **repescagem**, por `dias_de_repescagem()`
+  (10) dias; depois vai para o **histórico** e some da lista de todos. A conta é uma só,
+  `fase_de_hoje_do_lead`, lida pela view e pelas RPCs. O prazo (DPP − 10) continua, só como
+  URGÊNCIA (decisão do gestor): vencido, o lead segue urgente com o vendedor até a DPP. Isto revisa
+  18/11 (repescagem desde o prazo) e 17/12 (o lead vencia 15 dias depois da DPP).
+  * **Um retorno marcado para hoje ou depois segura o lead na repescagem** além dos 10 dias: a
+    promessa feita à família manda mais. Corrigir a DPP também traz o lead de volta.
+  * **A REPESCAGEM SÓ APARECE PARA QUEM A FAZ** (`pessoas.faz_repescagem`) e para a gestão
+    (`veRepescagem`, em `crm/contexto.ts`). É regra de TELA: a RLS de `leads` é uma só. O telefone
+    repetido continua procurando entre TODOS (`todosOsLeads`), senão nasceria lead em dobro.
+  * **A VENDA DA REPESCAGEM É DE QUEM A FAZ** (`vendedor_do_fechamento`, dentro de `fechar_lead` e
+    preenchendo a tela): quem vende repescagem vende para todos os hospitais, e a venda ia para o
+    vendedor do hospital. Só a gestão escolhe outra pessoa. As vendas ANTIGAS não mudam sozinhas
+    (decisão do gestor): `vendas_para_conferir` lista as que parecem da repescagem, em Ajustes →
+    **Conferir vendas**, e a gestão passa para quem vendeu ou confirma que está certo.
+  * **OS LEADS "À TOA"** têm nome na tela: **Incompletos** (sem DPP ou sem ninguém com ele — sem a
+    DPP o lead não tem fim) e **Histórico**, com atalho no Início.
   **FECHOU, O CASO NASCE NO CRM** (24/11/2026, fase B, migration `20261124150001`). `fechar_lead`
   cria o caso, lança a venda, grava o contrato e fecha o lead NUMA TRANSAÇÃO; **a linha do PACOTE é
   obrigatória** ali (decisão do usuário) — pelo Calendário segue opcional. O CONTRATO também era, e
@@ -2408,7 +2428,7 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
   chamam; o `caso_criado` diz a origem ('calendario' ou 'crm') e leva o `lead_id` no PAYLOAD, não
   na coluna (a coluna esconderia a criação do histórico do caso). **CRIAR CASO É DA TELA
   COMERCIAL** ("criar caso passa a ser só do comercial", o gestor em 18/11): era `eh_adm()`;
-  editar e cancelar não mudaram. Enquanto agenda e CRM convivem, `casos_parecidos_do_lead`
+  cancelar não mudou; editar passou a ser também da tela Comercial em 30/12/2026. Enquanto agenda e CRM convivem, `casos_parecidos_do_lead`
   (mesmo primeiro nome, até 60 dias da DPP, sem outro lead) deixa o fechamento LIGAR a um caso
   que já existe (`marcar_lead_ganho`) em vez de duplicar — sugestão, nunca ligação automática.
   **O CRM `/quadro/comercial`** (18/11/2026, fase A2; `src/features/comercial`, desenho em
@@ -2420,7 +2440,13 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
   agenda), Leads (tabela com visões, filtros, ordem e página), Funil (colunas por situação; arrastar
   abre o MESMO gesto da ficha), Distribuição, e as "em breve" (Conversas, Agenda, Pós-venda, Vendas,
   Desempenho, Automações, Monte seu pacote), cada uma com a fase e, quando existe, o caminho de hoje.
-  **QUEM VENDE (papel `comercial`) TEM O CRM COMO O SISTEMA INTEIRO** (`temPaginaPropriaDoComercial`,
+  **A FUNÇÃO VENDEDOR** (30/12/2026, pedido do gestor: "comercial ele abrange muita coisa", migration
+  `20261230200001`) é um `papel_sistema` à parte do `comercial`, com a tela Comercial de fábrica e
+  SÓ a parte da venda: leads, agenda, fechar, criar e editar caso, valor e contrato. Não entra em
+  `eh_adm()` — não cancela caso, não confirma entrega e não vê o Quadro. É permissão administrativa
+  como as outras, não tipo de pessoa (invariante 3.1). A listagem do time (`doComercial`) prefere
+  quem tem esta função.
+  **QUEM VENDE (papéis `vendedor` e `comercial`) TEM O CRM COMO O SISTEMA INTEIRO** (`temPaginaPropriaDoComercial`,
   em `destinos.ts`): "/" leva a ele, o `AppShell` some com a navegação e a logo volta para o CRM. O
   item "Comercial" na barra do Quadro é só da gestão, e a logo do CRM abre as outras áreas dela.
   Os leads chegam UMA vez, no layout (`crm/contexto.ts`), e as páginas recortam — fila, tabela e
@@ -2546,12 +2572,9 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
     banco só impede dois ABERTOS (`criar_lead` devolve o existente); a tela é mais estrita e pega também
     o perdido (reabre-se pela ficha) e o que FECHOU — este com a caixa "É outra gestação", porque lead
     que virou caso não se reabre. No Editar, só vale quando o número muda.
-  * **O LEAD VENCE 15 DIAS DEPOIS DA DPP** (17/12/2026, pedido do gestor: "os que já passaram têm que
-    desaparecer daqui"). A fila contava a repescagem inteira, inclusive DPP de meses atrás. É uma CONTA da
-    tela (`ehVencido`, `DIAS_ATE_VENCER`, em `lib/leads.ts`), não um estado: nada encerra o lead sozinho.
-    Vencido, ele sai de Para hoje, Abertos, Repescagem, Início e Funil, e mora na visão **Vencidos**.
-    Volta se a DPP for corrigida ou se alguém marcar um retorno para depois do limite. Entre a DPP e os 15
-    dias ele continua na repescagem, porque parto atrasa.
+  * **O LEAD QUE PASSOU SAI DA LISTA** (17/12/2026, pedido do gestor: "os que já passaram têm que
+    desaparecer daqui"). Nasceu como conta da tela, 15 dias depois da DPP; desde 30/12/2026 é a fase
+    `historico` da view, 10 dias depois (ver "A LINHA DO TEMPO DO LEAD").
   * **A DPP É A REFERÊNCIA MAIOR** (mesmo pedido): pílula sólida ao lado do nome (`DataProvavel`), na fila,
     na tabela, no funil e na ficha; passada a data, rosa, com "há N dias". O prazo da venda (DPP − 10) segue
     ao lado, menor.
@@ -2559,8 +2582,9 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
     entrada: os importados entraram todos no mesmo dia. Cada mês abre e fecha e traz o placar (abertos,
     fecharam com a conversão, perdidos). Nascem abertos o mês de agora e os que têm urgente. Em "Para
     hoje", o retorno combinado fica em cima, fora dos meses: promessa não se esconde num mês fechado.
-  * **OS NOMES DOS FILTROS SÃO SÓ O COMERCIAL** (`doComercial`): quem tem a tela e não é da gestão — e,
-    da gestão, só quem atende uma maternidade ou faz a repescagem.
+  * **OS NOMES DOS FILTROS SÃO SÓ O COMERCIAL** (`doComercial`): quem tem a função Vendedor; sem ninguém
+    com ela, quem tem a tela e não é da gestão — e, da gestão, só quem atende uma maternidade ou faz a
+    repescagem.
 - **TELAS POR PESSOA** (30/09/2026, pedido do gestor, migration `20260930232424`). Quem vê
   qual tela deixou de ser só o PAPEL: a gestão concede e tira telas pessoa a pessoa na ficha da
   Equipe — é a porta para o que vem, o painel comercial e o financeiro, em que a pessoa entra

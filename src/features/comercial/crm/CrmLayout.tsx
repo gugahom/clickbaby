@@ -4,11 +4,13 @@ import clsx from 'clsx'
 import { Gaveta } from '@/components/ui/Gaveta'
 import { hojeNoFuso } from '@/lib/formato'
 import { useAuth } from '@/features/auth/contexto'
+import { useTelas } from '@/features/auth/telas'
+import { useVendasParaConferir } from '../api/useConferencia'
 import { doComercial, useLeads, usePessoasDoComercial, useVendedoresDasMaternidades } from '../api/useLeads'
 import { DialogoContato } from '../components/DialogosDoLead'
 import { DialogoLead } from '../components/DialogoLead'
 import { PainelDoLead } from '../components/PainelDoLead'
-import { ehMeu, estaAberto, grupoDoHoje, type Lead, type ResultadoContato } from '../lib/leads'
+import { comDono, ehMeu, emTrabalho, grupoDoHoje, type Lead, type ResultadoContato } from '../lib/leads'
 import { BarraDoCrm } from './BarraDoCrm'
 import { CabecalhoDoCrm } from './CabecalhoDoCrm'
 import { CrmContexto, type ContextoDoCrm, type Escopo } from './contexto'
@@ -62,8 +64,8 @@ export function CrmLayout() {
   const [params, setParams] = useSearchParams()
   const navegar = useNavigate()
   const { pathname } = useLocation()
-  const { data: leads = [], isPending, isError, error } = useLeads()
-  const { data: pessoas = [] } = usePessoasDoComercial()
+  const { data: doBanco, isPending, isError, error } = useLeads()
+  const { data: pessoas = [], isPending: carregandoPessoas } = usePessoasDoComercial()
   const { data: vendedoresDasMaternidades = [] } = useVendedoresDasMaternidades()
 
   const [escopoEscolhido, setEscopoEscolhido] = useState<Escopo | null>(() => {
@@ -78,24 +80,31 @@ export function CrmLayout() {
   const [contato, setContato] = useState<{ id: string; resultado?: ResultadoContato } | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
 
-  // QUEM É "MEU". A marca da repescagem vem da lista de pessoas, e não da
-  // sessão: a gestão marca alguém e a fila muda sem ninguém recarregar.
-  const eu = pessoas.find((p) => p.id === pessoa?.id)
-  const euFacoRepescagem = eu?.fazRepescagem ?? false
-  const alguemFazRepescagem = pessoas.some((p) => p.fazRepescagem && p.podeReceber)
-  const meu = useCallback(
-    (l: Lead) => (pessoa ? ehMeu(l, pessoa.id, euFacoRepescagem, alguemFazRepescagem) : false),
-    [pessoa, euFacoRepescagem, alguemFazRepescagem],
-  )
+  // COM QUEM CADA LEAD ESTÁ. A marca da repescagem vem da lista de pessoas, e não
+  // da sessão: a gestão marca alguém e a fila muda sem ninguém recarregar.
+  const gestao = useTelas().has('equipe')
+  const quemFaz = useMemo(() => pessoas.filter((p) => p.fazRepescagem && p.podeReceber), [pessoas])
+  const todosOsLeads = useMemo(() => comDono(doBanco ?? [], quemFaz), [doBanco, quemFaz])
 
-  // Sem escolha guardada: quem tem carteira abre nos "Meus"; quem não tem (a
-  // gestão, quase sempre), na Equipe.
-  const temCarteira = leads.some((l) => estaAberto(l) && meu(l))
-  const escopo: Escopo = escopoEscolhido ?? (temCarteira ? 'meus' : 'equipe')
+  // PASSOU DA DPP, SOME DA LISTA DO VENDEDOR (30/12/2026, pedido do gestor): a
+  // repescagem e o histórico só aparecem para quem a faz — e para a gestão. Corte
+  // de TELA: a RLS continua por tela, e o telefone repetido ainda precisa achar o
+  // lead que está com outra pessoa.
+  const veRepescagem = gestao || quemFaz.length === 0 || quemFaz.some((p) => p.id === pessoa?.id)
+  const leads = useMemo(
+    () => (veRepescagem ? todosOsLeads : todosOsLeads.filter((l) => l.fase !== 'repescagem' && l.fase !== 'historico')),
+    [todosOsLeads, veRepescagem],
+  )
+  const meu = useCallback((l: Lead) => (pessoa ? ehMeu(l, pessoa.id) : false), [pessoa])
+
+  // Sem escolha guardada: quem vende abre nos "Meus"; a gestão, na Equipe — é o
+  // que os cartões do Início dela contam, e a lista tem que dar o mesmo número.
+  const temCarteira = leads.some((l) => emTrabalho(l) && meu(l))
+  const escopo: Escopo = escopoEscolhido ?? (temCarteira && !gestao ? 'meus' : 'equipe')
   const visiveis = useMemo(() => (escopo === 'meus' ? leads.filter(meu) : leads), [escopo, leads, meu])
 
   const leadAberto = params.get('lead')
-  const lead = leads.find((l) => l.id === leadAberto) ?? null
+  const lead = todosOsLeads.find((l) => l.id === leadAberto) ?? null
 
   const abrirLead = useCallback(
     (id: string, frase?: string) => {
@@ -137,24 +146,30 @@ export function CrmLayout() {
     return () => window.removeEventListener('keydown', aoTeclar)
   }, [])
 
+  const { data: paraConferir } = useVendasParaConferir(gestao)
   const contagens = useMemo(
     () => ({
       // A fila de hoje mora na página de Leads desde 01/12/2026: o número ao
       // lado dela é o do que pede gesto hoje.
       leads: visiveis.filter((l) => grupoDoHoje(l, hoje) !== null).length,
+      conferir: paraConferir?.length ?? 0,
     }),
-    [visiveis, hoje],
+    [visiveis, hoje, paraConferir],
   )
 
   const pagina = paginaDoCaminho(pathname)
   // A lente Meus · Equipe é das listas. O Início tem o filtro de vendedor dele, e
   // as páginas de Ajustes não são de carteira.
-  const mostrarEscopo = Boolean(pagina && !pagina.emBreve && !['', 'configuracoes', 'importar', 'metas'].includes(pagina.id))
+  const mostrarEscopo = Boolean(pagina && !pagina.emBreve && !['', 'configuracoes', 'importar', 'metas', 'conferir'].includes(pagina.id))
 
   const ctx: ContextoDoCrm = {
     leads,
+    todosOsLeads,
+    veRepescagem,
     visiveis,
-    carregando: isPending,
+    // Sem as pessoas não se sabe quem faz a repescagem: mostrar antes piscaria a
+    // lista de um vendedor com leads que não são dele.
+    carregando: isPending || carregandoPessoas,
     erro: isError ? (error instanceof Error ? error.message : String(error)) : null,
     escopo,
     hoje,
@@ -166,7 +181,7 @@ export function CrmLayout() {
     novoLead: () => setNovo(true),
   }
 
-  const leadDoContato = contato ? leads.find((l) => l.id === contato.id) : undefined
+  const leadDoContato = contato ? todosOsLeads.find((l) => l.id === contato.id) : undefined
 
   return (
     <CrmContexto.Provider value={ctx}>

@@ -45,13 +45,28 @@ const USUARIOS = [
     nome: 'Gestão Dev',
     papel: 'gestao',
   },
-  // O vendedor (18/11/2026): a tela Comercial vista de dentro, sem os poderes
-  // da gestão — o padrão do papel `comercial`.
+  // O papel `comercial` (18/11/2026): a tela Comercial vista de dentro, sem os
+  // poderes da gestão.
   {
     email: 'comercial@clickbaby.local',
     senha: 'clickbaby123',
     nome: 'Comercial Dev',
     papel: 'comercial',
+  },
+  // Os dois vendedores (30/12/2026): o do hospital, que não vê a repescagem, e o
+  // que a faz.
+  {
+    email: 'vendedor@clickbaby.local',
+    senha: 'clickbaby123',
+    nome: 'Vendedor Dev',
+    papel: 'vendedor',
+  },
+  {
+    email: 'repescagem@clickbaby.local',
+    senha: 'clickbaby123',
+    nome: 'Repescagem Dev',
+    papel: 'vendedor',
+    fazRepescagem: true,
   },
 ]
 
@@ -132,7 +147,7 @@ function sql(comando) {
   ).trim()
 }
 
-function vincularPessoa({ authUserId, nome, papel }) {
+function vincularPessoa({ authUserId, nome, papel, fazRepescagem = false }) {
   // Checagem separada do insert: com -tAc, psql ainda imprime a tag de comando
   // ("INSERT 0 0"), então usar o retorno do insert para decidir se algo foi
   // criado reporta "vinculada" mesmo quando nada mudou.
@@ -143,8 +158,8 @@ function vincularPessoa({ authUserId, nome, papel }) {
 
   const escapado = nome.replace(/'/g, "''")
   sql(
-    `insert into public.pessoas (nome, auth_user_id, papel_sistema, ativo)
-     values ('${escapado}', '${authUserId}'::uuid, '${papel}'::public.papel_sistema, true)`,
+    `insert into public.pessoas (nome, auth_user_id, papel_sistema, ativo, faz_repescagem)
+     values ('${escapado}', '${authUserId}'::uuid, '${papel}'::public.papel_sistema, true, ${fazRepescagem})`,
   )
   return 'vinculada'
 }
@@ -160,6 +175,7 @@ for (const u of USUARIOS) {
     authUserId: usuario.id,
     nome: u.nome,
     papel: u.papel,
+    fazRepescagem: u.fazRepescagem,
   })
 
   console.log(

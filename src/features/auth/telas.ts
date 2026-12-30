@@ -46,6 +46,8 @@ export function telasPadraoDoPapel(papel: string): Tela[] {
   if (papel === 'financeiro') return ['quadro', 'concluidos', 'calendario', 'despesas']
   if (papel === 'operador') return ['quadro']
   if (papel === 'comercial') return ['quadro', 'concluidos', 'calendario', 'comercial']
+  // Só o CRM: a agenda mora dentro dele (30/12/2026).
+  if (papel === 'vendedor') return ['comercial']
   return ['quadro', 'concluidos', 'calendario']
 }
 

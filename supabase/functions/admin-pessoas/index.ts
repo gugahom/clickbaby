@@ -46,6 +46,7 @@ const SENHA_INICIAL = "@Clickbaby1";
 const PAPEIS_VALIDOS = [
   "operador",
   "comercial",
+  "vendedor",
   "coordenacao",
   "atendimento",
   "financeiro",
