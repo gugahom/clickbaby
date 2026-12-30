@@ -1,4 +1,4 @@
-import type { EtapaQuadro, StatusEtapa } from '../types'
+import type { EtapaQuadro, EtapaTipo, StatusEtapa } from '../types'
 
 /**
  * Três faixas, não duas.
@@ -45,6 +45,95 @@ export const ROTULO_FAIXA_CURTO: Record<Faixa, string> = {
 export interface FaixaDeEtapas {
   faixa: Faixa
   etapas: EtapaQuadro[]
+  /** Edições que ainda vão nascer — ver `rodadasPorVir`. */
+  porVir: RodadaPorVir[]
+}
+
+export interface RodadaPorVir {
+  tipo: EtapaTipo
+  rodada: number
+}
+
+/**
+ * AS ETAPAS REFEITAS A CADA BLOCO DE CAPTURA — espelho de
+ * `tipo_tem_segunda_rodada`, no banco.
+ */
+const COM_RODADAS: readonly EtapaTipo[] = ['edicao_foto', 'reels']
+
+/**
+ * A EDIÇÃO DE BANHO E FECHAMENTO QUE AINDA NÃO EXISTE (30/12/2026, pedido do
+ * gestor, olhando a TV).
+ *
+ * A rodada 2 só NASCE no banco quando o fechamento conclui. Até lá a faixa tinha
+ * uma etapa só, e com ela pronta a TV dizia "Edição · feito 1/1" num caso cujo
+ * banho e fechamento ainda iam chegar para editar. Aqui a tela antecipa o que a
+ * trigger vai criar: parto editado, fechamento em aberto, falta o B+F.
+ *
+ * SÓ DEPOIS DE O PARTO ESTAR EDITADO: antes disso a pergunta é "já editaram o
+ * parto?", e um aviso amarelo em todo caso desde a entrada seria ruído.
+ * Fechamento dispensado não gera rodada — e aqui também não promete nenhuma.
+ */
+function rodadasPorVir(etapas: EtapaQuadro[]): RodadaPorVir[] {
+  const fechamentoAberto = etapas.some(
+    (e) => e.tipo === 'fechamento' && e.status !== 'concluida' && e.status !== 'dispensada',
+  )
+  if (!fechamentoAberto) return []
+
+  return COM_RODADAS.filter(
+    (tipo) =>
+      etapas.some((e) => e.tipo === tipo && e.rodada === 1 && e.status === 'concluida') &&
+      !etapas.some((e) => e.tipo === tipo && e.rodada === 2),
+  ).map((tipo) => ({ tipo, rodada: 2 }))
+}
+
+/**
+ * A rodada que FALTA: pendente, com uma anterior da mesma etapa já concluída. É
+ * o "já editaram o parto, falta o B+F" — e também a revisão de um caso
+ * reaberto. Atribuída ou em andamento não entra: essa já tem dona.
+ */
+export function rodadaQueFalta(etapa: EtapaQuadro, etapas: EtapaQuadro[]): boolean {
+  return (
+    etapa.status === 'pendente' &&
+    etapas.some(
+      (o) => o.tipo === etapa.tipo && o.rodada < etapa.rodada && o.status === 'concluida',
+    )
+  )
+}
+
+/** Fotos ou reels já editados, com as estações em que foram feitos. */
+export interface EdicaoPronta {
+  tipo: EtapaTipo
+  /** Nula quando TUDO daquela etapa acabou: aí não há bloco a distinguir. */
+  rodada: number | null
+  estacoes: string[]
+}
+
+/**
+ * O QUE JÁ FOI EDITADO, para o resumo da TV (30/12/2026).
+ *
+ * O resumo mostrava uma etapa por faixa, a que falta — e com isso escondia a
+ * que já foi feita. "Foto" pendente num caso com o parto editado no pc-3 fez o
+ * mesmo parto ser importado e editado de novo.
+ */
+export function edicoesProntas({ etapas, porVir }: FaixaDeEtapas): EdicaoPronta[] {
+  return COM_RODADAS.flatMap((tipo): EdicaoPronta[] => {
+    const doTipo = etapas.filter((e) => e.tipo === tipo)
+    const prontas = doTipo.filter((e) => e.status === 'concluida')
+    if (prontas.length === 0) return []
+
+    const acabou =
+      doTipo.every((e) => e.status === 'concluida' || e.status === 'dispensada') &&
+      !porVir.some((r) => r.tipo === tipo)
+    const estacoesDe = (lista: EtapaQuadro[]) => [
+      ...new Set(lista.flatMap((e) => (e.estacao ? [e.estacao] : []))),
+    ]
+
+    return acabou
+      ? [{ tipo, rodada: null, estacoes: estacoesDe(prontas) }]
+      : [...prontas]
+          .sort((a, b) => a.rodada - b.rodada)
+          .map((e) => ({ tipo, rodada: e.rodada, estacoes: estacoesDe([e]) }))
+  })
 }
 
 /**
@@ -61,16 +150,24 @@ export interface FaixaDeEtapas {
 export function faixasDoCaso(
   etapas: EtapaQuadro[],
 ): readonly [FaixaDeEtapas, FaixaDeEtapas, FaixaDeEtapas] {
+  const porVir = rodadasPorVir(etapas)
+
   return [
     {
       faixa: 'acompanhamento',
       etapas: etapas.filter((e) => e.trilha === 'acompanhamento'),
+      porVir: [],
     },
     {
       faixa: 'edicao',
       etapas: etapas.filter((e) => e.trilha === 'edicao' && e.tipo !== 'reels'),
+      porVir: porVir.filter((r) => r.tipo !== 'reels'),
     },
-    { faixa: 'reels', etapas: etapas.filter((e) => e.tipo === 'reels') },
+    {
+      faixa: 'reels',
+      etapas: etapas.filter((e) => e.tipo === 'reels'),
+      porVir: porVir.filter((r) => r.tipo === 'reels'),
+    },
   ]
 }
 

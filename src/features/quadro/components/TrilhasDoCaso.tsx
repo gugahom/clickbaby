@@ -1,20 +1,25 @@
 import clsx from 'clsx'
 import { useRelogioDeMinuto } from '@/lib/useRelogio'
 import { iniciais } from '@/lib/iniciais'
-import { IconeMonitor } from '@/components/ui/icones'
+import { IconeCheck, IconeMonitor, IconeRelogio } from '@/components/ui/icones'
 import { PilulaAtribuida } from './PilulaAtribuida'
 import {
   ROTULO_FAIXA,
   ROTULO_FAIXA_CURTO,
+  edicoesProntas,
   etapaAtualDaFaixa,
   faixasDoCaso,
+  rodadaQueFalta,
+  type EdicaoPronta,
   type Faixa,
+  type FaixaDeEtapas,
 } from '../lib/faixas'
 import {
   ROTULO_ETAPA,
   ROTULO_FASE_CAMPO_CURTO,
   rotuloDaRodada,
   type EtapaQuadro,
+  type EtapaTipo,
   type StatusEtapa,
 } from '../types'
 
@@ -103,12 +108,12 @@ export function TrilhasDoCaso({ etapas }: PropsTrilhasDoCaso) {
    */
   return (
     <div className="mt-3 space-y-2.5 sm:grid sm:grid-cols-[max-content_1fr] sm:gap-x-4 sm:gap-y-2.5 sm:space-y-0">
-      <Trilha faixa="acompanhamento" etapas={acompanhamento.etapas} agora={agora} />
-      <Trilha faixa="edicao" etapas={edicao.etapas} agora={agora} />
+      <Trilha {...acompanhamento} agora={agora} />
+      <Trilha {...edicao} agora={agora} />
       {/* `soMarcador`: a faixa de reels informa, não convida. As duas outras
           nomeiam a etapa porque é ali que se age; aqui a ação está na seção,
           e repetir os nomes gastaria a linha sem oferecer nada. */}
-      <Trilha faixa="reels" etapas={reels.etapas} soMarcador agora={agora} />
+      <Trilha {...reels} soMarcador agora={agora} />
     </div>
   )
 }
@@ -116,11 +121,10 @@ export function TrilhasDoCaso({ etapas }: PropsTrilhasDoCaso) {
 function Trilha({
   faixa,
   etapas,
+  porVir,
   soMarcador = false,
   agora,
-}: {
-  faixa: Faixa
-  etapas: EtapaQuadro[]
+}: FaixaDeEtapas & {
   soMarcador?: boolean
   agora: Date
 }) {
@@ -130,7 +134,7 @@ function Trilha({
 
   const contador = (
     <span className="flex-shrink-0 text-xs font-semibold tabular-nums text-muted-foreground">
-      {feitas}/{etapas.length}
+      {feitas}/{etapas.length + porVir.length}
     </span>
   )
 
@@ -162,20 +166,32 @@ function Trilha({
           onde uma terminava; agora cada uma tem moldura própria, e o mesmo
           espaço vira buraco no meio da fita. */}
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-        {etapas.map((etapa) => (
-          <Etapa
-            key={etapa.id}
-            etapa={etapa}
-            soMarcador={soMarcador}
-            agora={agora}
-            // O sufixo de rodada só aparece quando há MAIS DE UMA rodada
-            // daquela etapa no caso. Num BASIC, que nunca terá a segunda,
-            // "Fotos Ⅰ Parto" seria uma distinção sem contraparte — ruído que
-            // ocupa a linha e não separa nada.
-            comRodada={etapas.some(
-              (o) => o.tipo === etapa.tipo && o.rodada !== etapa.rodada,
-            )}
-          />
+        {etapas.map((etapa) =>
+          rodadaQueFalta(etapa, etapas) ? (
+            <PilulaFalta
+              key={etapa.id}
+              tipo={etapa.tipo}
+              rodada={etapa.rodada}
+              estacao={etapa.estacao}
+              comEtapa={!soMarcador}
+              naFita
+            />
+          ) : (
+            <Etapa
+              key={etapa.id}
+              etapa={etapa}
+              soMarcador={soMarcador}
+              agora={agora}
+              // O sufixo de rodada só aparece quando há MAIS DE UMA rodada
+              // daquela etapa no caso — existindo ou por vir. Num BASIC, que
+              // nunca terá a segunda, "Fotos Ⅰ Parto" seria uma distinção sem
+              // contraparte — ruído que ocupa a linha e não separa nada.
+              comRodada={temOutraRodada(etapa, etapas, porVir)}
+            />
+          ),
+        )}
+        {porVir.map((r) => (
+          <PilulaFalta key={`${r.tipo}-${r.rodada}`} {...r} comEtapa={!soMarcador} naFita />
         ))}
 
         {/* Na TV é o que responde "quanto falta aqui" sem contar item por item. */}
@@ -278,15 +294,98 @@ function Etapa({
  * anota continua anotando na linha da etapa, e a fita só mostra. Herda a cor
  * da pílula (`bg-current/12`), como a fase do campo — a cor ali é do status.
  */
-function PcDaEtapa({ etapa }: { etapa: EtapaQuadro }) {
+function PcDaEtapa({ etapa }: { etapa: Pick<EtapaQuadro, 'estacao'> }) {
   if (!etapa.estacao) return null
   return (
     <span
       className="inline-flex flex-shrink-0 items-center gap-1 rounded-full bg-current/12 px-1.5 py-px text-xs font-semibold"
-      title={`Editando no ${etapa.estacao}`}
+      title={`No ${etapa.estacao}`}
     >
       <IconeMonitor className="size-3.5" />
       <span className="font-mono">{etapa.estacao}</span>
+    </span>
+  )
+}
+
+/** Há outro bloco da mesma etapa neste caso, existindo ou por vir? */
+function temOutraRodada(
+  etapa: EtapaQuadro,
+  etapas: EtapaQuadro[],
+  porVir: FaixaDeEtapas['porVir'],
+): boolean {
+  return (
+    etapas.some((o) => o.tipo === etapa.tipo && o.rodada !== etapa.rodada) ||
+    porVir.some((r) => r.tipo === etapa.tipo)
+  )
+}
+
+/**
+ * FALTA EDITAR O B+F — a pílula amarela (30/12/2026, pedido do gestor: "cria um
+ * iconezinho do lado, amarelinho, pra gente ver que tá pendente a edição de
+ * banho e fechamento").
+ *
+ * AMARELO SÓLIDO, com relógio: a pausada é âmbar CLARO e diz "Pausado", e as
+ * duas ficam lado a lado na TV. A etapa pode nem existir ainda no banco — ver
+ * `rodadasPorVir`.
+ */
+function PilulaFalta({
+  tipo,
+  rodada,
+  estacao = null,
+  comEtapa,
+  naFita = false,
+}: {
+  tipo: EtapaTipo
+  rodada: number
+  /** O PC pode vir antes do play: quem importa já anota onde importou. */
+  estacao?: string | null
+  /** Na fita completa diz "Foto B+F"; no resumo, ao lado da feita, só "B+F". */
+  comEtapa: boolean
+  /** A fita completa tem pílulas mais altas que o resumo da TV. */
+  naFita?: boolean
+}) {
+  const bloco = rotuloDaRodada(tipo, rodada)
+  return (
+    <span
+      className={clsx(
+        'inline-flex max-w-full items-center gap-1 rounded-full border border-falta-tinta/25 bg-falta px-2 text-sm font-bold text-falta-tinta',
+        naFita ? 'py-1' : 'py-0.5',
+      )}
+      title={`Falta editar: ${ROTULO_ETAPA[tipo]} · ${rodada === 2 ? 'banho e fechamento' : bloco}`}
+    >
+      <IconeRelogio className="size-3.5 flex-shrink-0" />
+      <span className="sr-only">Falta </span>
+      <span className="truncate">{comEtapa ? `${ROTULO_ETAPA[tipo]} ${bloco}` : bloco}</span>
+      <PcDaEtapa etapa={{ estacao }} />
+    </span>
+  )
+}
+
+/** O que já foi editado, no resumo da TV, com o PC — ver `edicoesProntas`. */
+function PilulaPronta({ pronta, faixa }: { pronta: EdicaoPronta; faixa: Faixa }) {
+  const bloco = pronta.rodada === null ? null : rotuloDaRodada(pronta.tipo, pronta.rodada)
+  return (
+    <span
+      className={clsx(
+        'inline-flex min-w-0 items-center gap-1 rounded-full border px-2 py-0.5 text-sm font-semibold',
+        CLASSE_PILULA.concluida,
+      )}
+    >
+      <IconeCheck className="size-3.5 flex-shrink-0" />
+      <span className="sr-only">Já editado: </span>
+      <span className="truncate">
+        {faixa === 'reels' ? (
+          (bloco ?? 'feito')
+        ) : (
+          <>
+            {ROTULO_ETAPA[pronta.tipo]}
+            {bloco && <span className="ml-1 font-normal">{bloco}</span>}
+          </>
+        )}
+      </span>
+      {pronta.estacoes.map((estacao) => (
+        <PcDaEtapa key={estacao} etapa={{ estacao }} />
+      ))}
     </span>
   )
 }
@@ -497,6 +596,12 @@ function Marcador({ status }: { status: StatusEtapa }) {
  * mostrada — sem ele, uma faixa com "Nascimento" pareceria ter uma etapa só, e
  * o resumo mentiria por omissão.
  *
+ * E O QUE JÁ FOI EDITADO TAMBÉM (30/12/2026, pedido do gestor). A regra de UMA
+ * etapa por faixa escondia a edição pronta: com o parto feito e o B+F por fazer,
+ * a TV dizia "Foto" pendente, e o mesmo parto foi importado e editado duas
+ * vezes. Em edição e reels, o pronto aparece em verde com o PC, e o que falta em
+ * amarelo ao lado. Faixa sem nada pronto continua com uma pílula só.
+ *
  * O NOME DE QUEM ESTÁ NELA FICA. Numa sala com a TV ligada, "quem está nisso"
  * é metade da pergunta; o relógio correndo, não — ele exige leitura de
  * precisão que essa distância não permite, e vive no cartão aberto.
@@ -506,21 +611,27 @@ export function ResumoDasTrilhas({ etapas }: PropsTrilhasDoCaso) {
 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-      {faixasDoCaso(etapas).map(({ faixa, etapas: daFaixa }) =>
-        daFaixa.length === 0 ? null : (
-          <ResumoDaFaixa key={faixa} faixa={faixa} etapas={daFaixa} />
-        ),
+      {faixasDoCaso(etapas).map((f) =>
+        f.etapas.length === 0 ? null : <ResumoDaFaixa key={f.faixa} {...f} />,
       )}
     </div>
   )
 }
 
-function ResumoDaFaixa({ faixa, etapas }: { faixa: Faixa; etapas: EtapaQuadro[] }) {
-  const atual = etapaAtualDaFaixa(etapas)
+function ResumoDaFaixa({ faixa, etapas, porVir }: FaixaDeEtapas) {
+  const faltam = etapas.filter((e) => rodadaQueFalta(e, etapas))
+  // A que falta já tem a pílula amarela; aqui fica a atual que não é ela.
+  const atual = etapaAtualDaFaixa(etapas.filter((e) => !faltam.includes(e)))
+  const acabou = !atual && faltam.length === 0 && porVir.length === 0
+  const prontas = acabou ? [] : edicoesProntas({ faixa, etapas, porVir })
+  const blocoDaAtual =
+    atual && temOutraRodada(atual, etapas, porVir) ? rotuloDaRodada(atual.tipo, atual.rodada) : null
+  // Com "Foto Parto" em verde ao lado, repetir "Foto" só gastaria a linha.
+  const soOBloco = blocoDaAtual !== null && prontas.some((p) => p.tipo === atual?.tipo)
   const feitas = etapas.filter((e) => e.status === 'concluida').length
 
   return (
-    <span className="inline-flex min-w-0 items-center gap-1.5">
+    <span className="inline-flex min-w-0 flex-wrap items-center gap-1.5">
       {/* O rótulo da faixa é calha, não dado: diz ONDE o estado ao lado
           acontece, e some do olho assim que a pessoa aprende a ordem — que é
           sempre a mesma.
@@ -534,7 +645,15 @@ function ResumoDaFaixa({ faixa, etapas }: { faixa: Faixa; etapas: EtapaQuadro[] 
         {ROTULO_FAIXA_CURTO[faixa]}
       </span>
 
-      {atual ? (
+      {prontas.map((pronta) => (
+        <PilulaPronta
+          key={`${pronta.tipo}-${pronta.rodada ?? 'tudo'}`}
+          pronta={pronta}
+          faixa={faixa}
+        />
+      ))}
+
+      {atual && (
         <span
           className={clsx(
             'inline-flex min-w-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-sm',
@@ -543,9 +662,16 @@ function ResumoDaFaixa({ faixa, etapas }: { faixa: Faixa; etapas: EtapaQuadro[] 
         >
           <Marcador status={atual.status} />
           <span className="truncate font-semibold">
-            {faixa === 'reels'
-              ? rotuloDaRodada(atual.tipo, atual.rodada)
-              : ROTULO_ETAPA[atual.tipo]}
+            {faixa === 'reels' ? (
+              rotuloDaRodada(atual.tipo, atual.rodada)
+            ) : soOBloco ? (
+              blocoDaAtual
+            ) : (
+              <>
+                {ROTULO_ETAPA[atual.tipo]}
+                {blocoDaAtual && <span className="ml-1 font-normal">{blocoDaAtual}</span>}
+              </>
+            )}
           </span>
           {/* A FASE TAMBÉM NO MODO TV (28/09/2026). Aqui ela é o ponto: o
               pedido nasceu de a gestão olhar a tela da sala e não saber em que
@@ -559,7 +685,22 @@ function ResumoDaFaixa({ faixa, etapas }: { faixa: Faixa; etapas: EtapaQuadro[] 
           <PcDaEtapa etapa={atual} />
           <ResponsavelDaEtapa etapa={atual} larguraMaxima="max-w-[7rem]" />
         </span>
-      ) : (
+      )}
+
+      {faltam.map((e) => (
+        <PilulaFalta
+          key={e.id}
+          tipo={e.tipo}
+          rodada={e.rodada}
+          estacao={e.estacao}
+          comEtapa={false}
+        />
+      ))}
+      {porVir.map((r) => (
+        <PilulaFalta key={`${r.tipo}-${r.rodada}`} {...r} comEtapa={false} />
+      ))}
+
+      {acabou && (
         // Faixa inteira resolvida. Não é uma etapa, é a ausência delas — por
         // isso texto e não pílula de etapa: a forma diferente evita que
         // alguém procure no card uma etapa chamada "tudo feito".
@@ -570,7 +711,7 @@ function ResumoDaFaixa({ faixa, etapas }: { faixa: Faixa; etapas: EtapaQuadro[] 
       )}
 
       <span className="flex-shrink-0 text-xs font-semibold tabular-nums text-muted-foreground">
-        {feitas}/{etapas.length}
+        {feitas}/{etapas.length + porVir.length}
       </span>
     </span>
   )
