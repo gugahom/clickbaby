@@ -10,7 +10,7 @@ import {
   textoDoPrazo,
   type Lead,
 } from '../lib/leads'
-import { ContagemDoPrazo, DataProvavel, PilulaProximoPasso, PilulaSituacao } from './Pilulas'
+import { ContagemDoPrazo, DataProvavel, MarcaRecorrente, PilulaProximoPasso, PilulaSituacao } from './Pilulas'
 
 /**
  * UMA FAMÍLIA NA FILA. Tocar no nome abre a ficha; os dois botões da direita
@@ -72,10 +72,11 @@ export function LinhaDoLead({
                 {lead.maternidadeSigla}
               </span>
             )}
+            <MarcaRecorrente lead={lead} />
             {!aberto && <PilulaSituacao lead={lead} />}
           </span>
           <span className="mt-0.5 line-clamp-2 text-xs text-muted-foreground sm:line-clamp-1">
-            {[prazo, ROTULO_ORIGEM[lead.origem], contatos, mostrarVendedor ? (lead.donoNome ?? 'sem vendedor') : null]
+            {[prazo, ROTULO_ORIGEM[lead.origem], contatos, mostrarVendedor ? (lead.donoNome ?? (aberto ? 'sem vendedor' : null)) : null]
               .filter(Boolean)
               .join(' · ')}
           </span>

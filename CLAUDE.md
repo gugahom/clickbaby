@@ -2425,9 +2425,16 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
   `lib/hoje.ts` (`trabalhoDoDia`, a ÚNICA definição — Início, Leads, o número da barra e o painel do
   gestor leem dela):
   * **URGENTES** (prazo em até 2 dias ou vencido, até a DPP) e **REPESCAGEM** entram todos. **NORMAIS
-    têm teto: `NORMAIS_POR_DIA` (10) por pessoa** — o número do exemplo do gestor. O retorno prometido
+    têm teto: `NORMAIS_POR_DIA` (10) por pessoa** — o número do exemplo do gestor — e são só o parto em até
+    `DIAS_DO_PARTO_PERTO` (30) dias (ver RECORRENTES, abaixo). O retorno prometido
     e o lead chegado de ontem para hoje entram sempre; o resto das vagas é dos novos parados e dos sem
     contato há 10 dias, do parto mais próximo para o mais distante. O que não coube entra amanhã.
+  * **RECORRENTES, FORA DO NÚMERO** (30/12/2026, segunda volta do gestor: "os leads de dias muito futuros
+    sejam só os recorrentes (…) e não polui o número"): em venda, com o parto a mais de 30 dias (ou sem DPP),
+    o lead só pede a mensagem de 10 em 10 dias. Aparece na fila de hoje, numa seção à parte com a marca
+    "Recorrente: 10 em 10 dias", e não entra em conta nenhuma — até o lead distante que chegou hoje. O retorno
+    combinado para hoje é compromisso, e conta. A porção é a carteira distante dividida por 10, com mínimo de
+    10 por dia, e quem espera há mais tempo vem antes (`ehRecorrente` e `porcaoDeRecorrentes`, em `hoje.ts`).
   * **O NÚMERO SÓ DESCE**: a vaga de quem já foi atendido hoje NÃO é ocupada por outro. É o que faz
     "atendeu 5, diminuiu 5" na tela do gestor; quem mexer aqui tem de manter isso.
   * Na repescagem, sem retorno, o lead volta 3 dias depois do último contato
@@ -2610,7 +2617,7 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
     (`usePessoasDoComercial`). Ter a tela Comercial, atender uma maternidade ou estar marcado na
     repescagem não põe ninguém na lista. Sem ninguém com a função, vale a regra antiga (quem tem a tela).
     O BANCO é mais largo (`pode_receber_lead` = a tela; na tela, `temTela`): a gestão ainda pode ser
-    creditada numa venda. O lead ABERTO no nome de quem não vende fica **Sem vendedor** (`comDono`), fora
+    creditada numa venda. O lead no nome de quem não vende fica **Sem vendedor** (`comDono`; desde a segunda volta de 30/12, o encerrado também perde o nome na tela), fora
     do dia de todos, e a gestão é avisada no Início; a maternidade nesse caso, na Distribuição.
 - **TELAS POR PESSOA** (30/09/2026, pedido do gestor, migration `20260930232424`). Quem vê
   qual tela deixou de ser só o PAPEL: a gestão concede e tira telas pessoa a pessoa na ficha da

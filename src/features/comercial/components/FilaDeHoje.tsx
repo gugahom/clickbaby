@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import clsx from 'clsx'
 import { Chevron, IconeCheck } from '@/components/ui/icones'
-import { GRUPOS_DO_DIA, porOrdemDoDia, type GrupoDoDia, type TrabalhoDoDia } from '../lib/hoje'
-import type { Lead } from '../lib/leads'
+import { DIAS_DO_PARTO_PERTO, GRUPOS_DO_DIA, porOrdemDoDia, type FiltroDoDia, type GrupoDoDia, type TrabalhoDoDia } from '../lib/hoje'
+import { porPrazo, type Lead } from '../lib/leads'
 import { LinhaDoLead } from './LinhaDoLead'
 
 const COR_DO_TITULO: Record<GrupoDoDia, string> = {
@@ -16,6 +16,9 @@ const TITULO: Record<GrupoDoDia, string> = { urgente: 'Urgentes', normal: 'Norma
  * A FILA DE HOJE: os três grupos do dia, um embaixo do outro, cada um com o que
  * foi combinado em cima (30/12/2026). Já não se divide por mês nem por motivo: com
  * a porção do dia ela cabe numa lida, e o motivo está na pílula de cada lead.
+ *
+ * OS RECORRENTES vêm depois, fora da conta: o parto está longe, e o que se pede é só
+ * a mensagem de dez em dez dias.
  *
  * O QUE JÁ FOI ATENDIDO fica no fim, fechado: quem quer conferir o próprio dia
  * acha, e quem está trabalhando não esbarra.
@@ -35,7 +38,7 @@ export function FilaDeHoje({
   /** Os da lente e dos filtros; o corte do dia é daqui. */
   leads: Lead[]
   trabalho: TrabalhoDoDia
-  grupo: GrupoDoDia | null
+  grupo: FiltroDoDia | null
   hoje: string
   mostrarVendedor: boolean
   leadAberto: string | null
@@ -51,8 +54,15 @@ export function FilaDeHoje({
       .map((g) => ({ ...g, lista: fila.filter((l) => trabalho.aFazer.get(l.id) === g.id) }))
       .filter((g) => g.lista.length > 0)
   }, [leads, trabalho, grupo, hoje])
+  const recorrentes = useMemo(
+    () =>
+      grupo === null || grupo === 'recorrente'
+        ? leads.filter((l) => trabalho.recorrentes.aFazer.has(l.id)).sort((a, b) => porPrazo(a, b) || a.id.localeCompare(b.id))
+        : [],
+    [leads, trabalho, grupo],
+  )
   const feitos = leads.filter((l) => {
-    const g = trabalho.feitos.get(l.id)
+    const g: FiltroDoDia | undefined = trabalho.recorrentes.feitos.has(l.id) ? 'recorrente' : trabalho.feitos.get(l.id)
     return g !== undefined && (grupo === null || g === grupo)
   })
 
@@ -70,7 +80,7 @@ export function FilaDeHoje({
 
   return (
     <div className="mt-4 space-y-3">
-      {grupos.length === 0 && (
+      {grupos.length === 0 && (grupo !== 'recorrente' || recorrentes.length === 0) && (
         <div className="flex flex-col items-center rounded-painel border border-dashed border-border px-6 py-14 text-center">
           <span className="grid size-11 place-items-center rounded-full bg-concluido/12 text-concluido-tinta">
             <IconeCheck className="size-5" />
@@ -103,6 +113,23 @@ export function FilaDeHoje({
           <ul className="divide-y divide-border">{g.lista.map(linha)}</ul>
         </section>
       ))}
+      {recorrentes.length > 0 && (
+        <section
+          aria-labelledby="grupo-recorrente"
+          className="overflow-hidden rounded-painel border border-dashed border-border bg-card"
+        >
+          <div className="flex flex-wrap items-baseline gap-x-2 border-b border-border px-4 py-2.5">
+            <h2 id="grupo-recorrente" className="text-sm font-extrabold text-muted-foreground">
+              Recorrentes
+            </h2>
+            <span className="text-sm font-bold tabular-nums">{recorrentes.length}</span>
+            <span className="text-xs text-muted-foreground">
+              Parto a mais de {DIAS_DO_PARTO_PERTO} dias: só a mensagem de 10 em 10 dias. Não entram no número de hoje.
+            </span>
+          </div>
+          <ul className="divide-y divide-border">{recorrentes.map(linha)}</ul>
+        </section>
+      )}
       {feitos.length > 0 && (
         <section className="overflow-hidden rounded-painel border border-concluido/35 bg-card">
           <button

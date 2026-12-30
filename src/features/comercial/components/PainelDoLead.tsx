@@ -28,7 +28,7 @@ import { Link } from 'react-router'
 import { useCasoEditavel } from '@/features/calendario/api/useCalendario'
 import { emBrasilia } from '@/features/calendario/lib/datas'
 import { DialogoLead } from './DialogoLead'
-import { ContagemDoPrazo, DataProvavel, PilulaLembrete, PilulaProximoPasso, PilulaPrioridade, PilulaRetorno, PilulaSituacao } from './Pilulas'
+import { ContagemDoPrazo, DataProvavel, MarcaRecorrente, PilulaLembrete, PilulaProximoPasso, PilulaPrioridade, PilulaRetorno, PilulaSituacao } from './Pilulas'
 import { ReguaDoPrazo } from './ReguaDoPrazo'
 
 type Gesto = 'retorno' | 'passar' | 'perdido' | 'ganho' | 'reabrir' | 'editar'
@@ -134,6 +134,7 @@ export function PainelDoLead({
             <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
               <PilulaSituacao lead={lead} />
               {lead.prioridade && aberto && <PilulaPrioridade prioridade={lead.prioridade} />}
+              <MarcaRecorrente lead={lead} />
               {lead.maternidadeSigla && (
                 <span className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px] font-bold">
                   {lead.maternidadeSigla}

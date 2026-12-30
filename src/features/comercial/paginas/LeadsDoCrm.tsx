@@ -8,9 +8,9 @@ import { useTelas } from '@/features/auth/telas'
 import { AbasDeMes, PlacarDoMes } from '../components/AbasDeMes'
 import { FilaDeHoje } from '../components/FilaDeHoje'
 import { LinhaDoLead } from '../components/LinhaDoLead'
-import { DataProvavel, PilulaPrazo, PilulaProximoPasso, PilulaSituacao } from '../components/Pilulas'
+import { DataProvavel, MarcaRecorrente, PilulaPrazo, PilulaProximoPasso, PilulaSituacao } from '../components/Pilulas'
 import { useCrm } from '../crm/contexto'
-import { GRUPOS_DO_DIA, contar, type GrupoDoDia } from '../lib/hoje'
+import { GRUPOS_DO_DIA, contar, ehRecorrente, type FiltroDoDia } from '../lib/hoje'
 import {
   DIAS_DE_REPESCAGEM,
   ORDEM_PRIORIDADE,
@@ -90,7 +90,8 @@ const VISOES: {
   {
     id: 'recorrentes',
     rotulo: 'Recorrentes',
-    filtro: (l) => emTrabalho(l) && l.lembreteVencido,
+    // O parto distante, que só pede a mensagem de dez em dez dias — com ou sem a de hoje.
+    filtro: ehRecorrente,
     ordem: { coluna: 'prazo', direcao: 'asc' },
   },
   {
@@ -190,7 +191,12 @@ export function LeadsDoCrm() {
   // Nula = a fila de hoje.
   const visao = daUrl && (veRepescagem || !daUrl.daRepescagem) ? daUrl : null
   const mes = visao ? params.get('mes') : null
-  const grupo = visao ? null : (GRUPOS_DO_DIA.find((g) => g.id === params.get('grupo'))?.id ?? null)
+  const doEndereco = params.get('grupo')
+  const grupo: FiltroDoDia | null = visao
+    ? null
+    : doEndereco === 'recorrente'
+      ? 'recorrente'
+      : (GRUPOS_DO_DIA.find((g) => g.id === doEndereco)?.id ?? null)
 
   const [busca, setBusca] = useState('')
   const [maternidades, setMaternidades] = useState<string[]>([])
@@ -211,7 +217,7 @@ export function LeadsDoCrm() {
   const opcoesDeVendedor = useMemo(
     () => [
       ...comercial.map((p) => ({ valor: p.id, rotulo: p.nome })),
-      ...(visiveis.some((l) => l.donos.length === 0) ? [{ valor: SEM_VENDEDOR, rotulo: 'Sem vendedor' }] : []),
+      ...(visiveis.some((l) => estaAberto(l) && l.donos.length === 0) ? [{ valor: SEM_VENDEDOR, rotulo: 'Sem vendedor' }] : []),
     ],
     [comercial, visiveis],
   )
@@ -229,7 +235,7 @@ export function LeadsDoCrm() {
         (maternidades.length === 0 || maternidades.includes(l.maternidadeSigla ?? '—')) &&
         (origens.length === 0 || origens.includes(l.origem)) &&
         (prioridades.length === 0 || (l.prioridade !== null && prioridades.includes(l.prioridade))) &&
-        (!comVendedor || vendedores.length === 0 || (l.donos.length === 0 ? [SEM_VENDEDOR] : l.donos).some((d) => vendedores.includes(d))),
+        (!comVendedor || vendedores.length === 0 || (l.donos.length === 0 && estaAberto(l) ? [SEM_VENDEDOR] : l.donos).some((d) => vendedores.includes(d))),
     )
   }, [visiveis, busca, maternidades, origens, prioridades, vendedores, comVendedor])
   const filtrando =
@@ -267,7 +273,7 @@ export function LeadsDoCrm() {
   // Com todos os meses juntos e em ordem de data, o nome do mês marca onde cada um começa.
   const comNomeDoMes = mes === null && ordem.coluna === 'prazo'
 
-  function irPara(destino: { visao: Visao | null; mes?: string | null; grupo?: GrupoDoDia | null }) {
+  function irPara(destino: { visao: Visao | null; mes?: string | null; grupo?: FiltroDoDia | null }) {
     setOrdemEscolhida(null)
     setQuantos(POR_VEZ)
     setParams(
@@ -310,6 +316,7 @@ export function LeadsDoCrm() {
     }
 
   const paraHoje = contar(filtrados, trabalho.aFazer)
+  const recorrentes = filtrados.filter((l) => trabalho.recorrentes.aFazer.has(l.id)).length
 
   return (
     <div className="mx-auto w-full max-w-[90rem] px-4 py-6 md:px-8 md:py-8">
@@ -347,6 +354,18 @@ export function LeadsDoCrm() {
                     {g.varios[0]?.toUpperCase() + g.varios.slice(1)}
                   </Pastilha>
                 )),
+                ...(recorrentes > 0 || grupo === 'recorrente'
+                  ? [
+                      <Pastilha
+                        key="recorrente"
+                        ativa={grupo === 'recorrente'}
+                        numero={recorrentes}
+                        onClick={() => irPara({ visao: null, grupo: 'recorrente' })}
+                      >
+                        Recorrentes
+                      </Pastilha>,
+                    ]
+                  : []),
               ]
             : VISOES.filter((v) => veRepescagem || !v.daRepescagem)
                 .map((v) => ({ ...v, n: doMes.filter(v.filtro).length }))
@@ -697,7 +716,10 @@ function LinhaDaTabela({
         {!aberto || (noHistorico(lead) && !lead.proximoRetornoEm) ? (
           <span className="text-muted-foreground">—</span>
         ) : (
-          <PilulaProximoPasso lead={lead} hoje={hoje} />
+          <span className="inline-flex flex-col items-start gap-1">
+            <PilulaProximoPasso lead={lead} hoje={hoje} />
+            <MarcaRecorrente lead={lead} curta />
+          </span>
         )}
       </td>
       <td className="hidden px-3 py-2.5 whitespace-nowrap text-muted-foreground lg:table-cell">
@@ -710,7 +732,7 @@ function LinhaDaTabela({
       <td className="hidden px-3 py-2.5 text-muted-foreground 2xl:table-cell">{ROTULO_ORIGEM[lead.origem]}</td>
       {comVendedor && (
         <td className="hidden max-w-36 truncate px-3 py-2.5 lg:table-cell" title={lead.donoNome ?? undefined}>
-          {lead.donoNome ?? <span className="text-muted-foreground">sem vendedor</span>}
+          {lead.donoNome ?? <span className="text-muted-foreground">{aberto ? 'sem vendedor' : '—'}</span>}
         </td>
       )}
       <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>

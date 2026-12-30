@@ -36,9 +36,9 @@ export function ConfiguracoesDoCrm() {
 
   const quemRecebe = pessoas.filter((p) => p.podeReceber)
   const falhar = (e: unknown) => setErro(e instanceof Error ? e.message : String(e))
-  // Marcado na repescagem sem ter a função: continua à vista só para poder desmarcar.
-  const naRepescagem = pessoas.filter((p) => p.podeReceber || p.fazRepescagem)
-  const nome = (id: string | null) => pessoas.find((p) => p.id === id)?.nome ?? null
+  // SÓ QUEM VENDE TEM NOME AQUI (30/12/2026, pedido do gestor): quem saiu do time e
+  // ficou guardado numa maternidade ou na repescagem não vale mais nada na conta.
+  const nome = (id: string | null) => quemRecebe.find((p) => p.id === id)?.nome ?? null
 
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-6 md:px-8 md:py-8">
@@ -76,7 +76,7 @@ export function ConfiguracoesDoCrm() {
                   <span className="block truncate">{m.nome}</span>
                   {foraDoTime && (
                     <span className="block text-xs font-semibold text-atencao-tinta">
-                      {nome(atual) ?? 'Quem atendia'} não tem a função Vendedor: escolha quem atende.
+                      Quem atendia saiu do comercial: escolha quem atende.
                     </span>
                   )}
                 </span>
@@ -118,7 +118,7 @@ export function ConfiguracoesDoCrm() {
           para quem a faz. Sem ninguém marcado, o lead continua com o vendedor.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
-          {naRepescagem.map((p) =>
+          {quemRecebe.map((p) =>
             podeMudar ? (
               <button
                 key={p.id}
