@@ -19,22 +19,23 @@ import {
 } from '../api/useDesempenho'
 import { useCrm } from '../crm/contexto'
 import { useVendasParaConferir } from '../api/useConferencia'
-import { diaCurto, ehMeu, emTrabalho, grupoDoHoje, incompleto, noHistorico } from '../lib/leads'
+import { DiaDoTime } from '../components/DiaDoTime'
+import { MeuDia } from '../components/MeuDia'
+import { diaCurto, ehMeu, incompleto, noHistorico } from '../lib/leads'
 
 /**
- * O INÍCIO DO CRM (01/12/2026, o desenho do gestor). É a tela de UMA LIDA: o
- * vendedor vê como está o dia e a semana, e parte para os Leads, onde mora a
- * fila de hoje. De cima para baixo:
+ * O INÍCIO DO CRM, uma tela de uma lida. DUAS CARAS desde 30/12/2026:
  *
- *   * OS CARTÕES — Para hoje, Urgente, Atenção, Recorrentes (o lembrete de 10
- *     dias) e, para quem a vê, a Repescagem. Cada um leva à visão dele em Leads.
- *   * AS METAS em R$ — a minha da semana e a do time.
- *   * A SEMANA, dia a dia: o vendido e os contatos — o "individual de cada
- *     vendedor pra ele saber seu desempenho".
- *   * O RANKING do time, com período e métrica (a opção C combinada em 01/12).
+ *   * QUEM VENDE vê O DIA (`MeuDia`): quantas famílias atender hoje, em urgentes,
+ *     normais e repescagem, e as primeiras já prontas para chamar. Os cartões de
+ *     antes somavam a carteira inteira ("parece que ele tem 150 leads").
+ *   * A GESTÃO vê O DIA DO TIME (`DiaDoTime`): quanto falta a cada pessoa, o que já
+ *     foi atendido e como cada família ficou. Escolher alguém no filtro mostra o dia
+ *     dessa pessoa, como ela o vê.
  *
- * QUEM VENDE VÊ O SEU; A GESTÃO VÊ O GERAL e filtra por vendedor (pedido do
- * gestor). A gestão é quem tem a tela Equipe — a mesma que define as metas.
+ * Embaixo, igual para os dois: as metas em R$, a semana dia a dia e o ranking (o
+ * desenho de 01/12/2026). A gestão é quem tem a tela Equipe — a mesma que define as
+ * metas.
  */
 const TODOS = 'todos'
 
@@ -42,7 +43,7 @@ export function InicioDoCrm() {
   const { pessoa } = useAuth()
   const telas = useTelas()
   const gestao = telas.has('equipe')
-  const { leads, veRepescagem, pessoas, comercial, hoje, carregando, erro } = useCrm()
+  const { leads, trabalho, pessoas, comercial, hoje, carregando, erro, abrirLead, registrarContato } = useCrm()
   const metas = useMetas()
   const paraConferir = useVendasParaConferir(gestao).data?.length ?? 0
 
@@ -56,13 +57,6 @@ export function InicioDoCrm() {
 
   // A carteira de quem está em foco — a mesma regra do "Meus" das listas.
   const carteira = useMemo(() => (alvo === TODOS ? leads : leads.filter((l) => ehMeu(l, alvo))), [leads, alvo])
-
-  const abertos = carteira.filter(emTrabalho)
-  const naRepescagem = abertos.filter((l) => l.fase === 'repescagem').length
-  const paraHoje = abertos.filter((l) => grupoDoHoje(l, hoje) !== null).length
-  const urgentes = abertos.filter((l) => l.prioridade === 'urgente').length
-  const atencao = abertos.filter((l) => l.prioridade === 'atencao').length
-  const recorrentes = abertos.filter((l) => l.lembreteVencido).length
 
   const segunda = segundaDaSemana(hoje)
   const semana = useDesempenho(segunda, somarDiasIso(segunda, 6))
@@ -99,52 +93,27 @@ export function InicioDoCrm() {
         </p>
       )}
 
-      {/* ------------------------------------------------ os cartões: quatro, e a
-          repescagem para quem a vê */}
-      <div className={clsx('mt-6 grid grid-cols-2 gap-3', veRepescagem ? 'sm:grid-cols-3 lg:grid-cols-5' : 'lg:grid-cols-4')}>
-        <Cartao
-          para="/comercial/leads"
-          rotulo="Para hoje"
-          valor={paraHoje}
-          nota="pedem contato hoje"
-          tom="neutro"
+      {alvo === TODOS ? (
+        <DiaDoTime
+          leads={leads}
+          trabalho={trabalho}
+          pessoas={pessoas}
+          comercial={comercial}
+          hoje={hoje}
           carregando={carregando}
+          onAbrir={(id) => abrirLead(id)}
         />
-        <Cartao
-          para="/comercial/leads?visao=urgentes"
-          rotulo="Urgente"
-          valor={urgentes}
-          nota="prazo em 2 dias, ou vencido"
-          tom="urgente"
+      ) : (
+        <MeuDia
+          leads={carteira}
+          trabalho={trabalho}
+          hoje={hoje}
+          nome={alvo === pessoa?.id ? null : (nomeDe(alvo).split(/\s+/)[0] ?? null)}
           carregando={carregando}
+          onAbrir={(id) => abrirLead(id)}
+          onContato={(l) => registrarContato(l)}
         />
-        <Cartao
-          para="/comercial/leads?visao=atencao"
-          rotulo="Atenção"
-          valor={atencao}
-          nota="prazo em 3 a 5 dias"
-          tom="atencao"
-          carregando={carregando}
-        />
-        <Cartao
-          para="/comercial/leads?visao=recorrentes"
-          rotulo="Recorrentes"
-          valor={recorrentes}
-          nota="10 dias sem contato"
-          tom="recorrente"
-          carregando={carregando}
-        />
-        {veRepescagem && (
-          <Cartao
-            para="/comercial/leads?visao=repescagem"
-            rotulo="Repescagem"
-            valor={naRepescagem}
-            nota="a DPP passou"
-            tom="repescagem"
-            carregando={carregando}
-          />
-        )}
-      </div>
+      )}
 
       {!carregando && (
         <Pendencias
@@ -158,12 +127,13 @@ export function InicioDoCrm() {
             {
               para: '/comercial/leads?visao=incompletos',
               n: carteira.filter(incompleto).length,
-              um: 'lead sem DPP ou sem vendedor',
-              varios: 'leads sem DPP ou sem vendedor',
+              um: 'lead para completar a ficha',
+              varios: 'leads para completar a ficha',
             },
             {
               para: '/comercial/leads?visao=historico',
-              n: carteira.filter(noHistorico).length,
+              // Fora do dia de quem trabalha: só a gestão é lembrada dele.
+              n: gestao ? carteira.filter(noHistorico).length : 0,
               um: 'lead no histórico',
               varios: 'leads no histórico',
             },
@@ -213,27 +183,6 @@ export function InicioDoCrm() {
   )
 }
 
-// ---------------------------------------------------------------------------
-// Os cartões
-// ---------------------------------------------------------------------------
-
-type Tom = 'neutro' | 'urgente' | 'atencao' | 'recorrente' | 'repescagem'
-
-const COR_DO_TOM: Record<Tom, string> = {
-  neutro: 'border-border bg-card',
-  urgente: 'border-atrasado/40 bg-atrasado/8',
-  atencao: 'border-atencao/45 bg-atencao/10',
-  recorrente: 'border-marca/35 bg-marca-suave',
-  repescagem: 'border-acento/40 bg-acento-suave',
-}
-const NUMERO_DO_TOM: Record<Tom, string> = {
-  neutro: 'text-foreground',
-  urgente: 'text-atrasado',
-  atencao: 'text-atencao-tinta',
-  recorrente: 'text-marca',
-  repescagem: 'text-acento-forte',
-}
-
 /**
  * O QUE FICA À TOA (30/12/2026, o gestor: "tem muitos leads que ficam meio à
  * toa ali"): o que nenhuma fila do dia mostra porque não anda. Só aparece quando
@@ -255,43 +204,6 @@ function Pendencias({ itens }: { itens: { para: string; n: number; um: string; v
         </li>
       ))}
     </ul>
-  )
-}
-
-function Cartao({
-  para,
-  rotulo,
-  valor,
-  nota,
-  tom,
-  carregando,
-}: {
-  para: string
-  rotulo: string
-  valor: number
-  nota: string
-  tom: Tom
-  carregando: boolean
-}) {
-  return (
-    <Link
-      to={para}
-      className={clsx(
-        'group rounded-painel border px-4 py-3.5 shadow-cartao transition-colors outline-none hover:brightness-[0.98] focus-visible:ring-2 focus-visible:ring-marca/40',
-        COR_DO_TOM[tom],
-      )}
-    >
-      <span className="flex items-center justify-between text-[13px] font-bold">
-        {rotulo}
-        <span className="text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true">
-          →
-        </span>
-      </span>
-      <span className={clsx('mt-1 block text-3xl font-extrabold tabular-nums', valor > 0 ? NUMERO_DO_TOM[tom] : 'text-muted-foreground')}>
-        {carregando ? '–' : valor}
-      </span>
-      <span className="block text-xs text-muted-foreground">{nota}</span>
-    </Link>
   )
 }
 

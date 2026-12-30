@@ -10,7 +10,8 @@ import { doComercial, useLeads, usePessoasDoComercial, useVendedoresDasMaternida
 import { DialogoContato } from '../components/DialogosDoLead'
 import { DialogoLead } from '../components/DialogoLead'
 import { PainelDoLead } from '../components/PainelDoLead'
-import { comDono, ehMeu, emTrabalho, grupoDoHoje, type Lead, type ResultadoContato } from '../lib/leads'
+import { trabalhoDoDia } from '../lib/hoje'
+import { comDono, ehMeu, emTrabalho, type Lead, type ResultadoContato } from '../lib/leads'
 import { BarraDoCrm } from './BarraDoCrm'
 import { CabecalhoDoCrm } from './CabecalhoDoCrm'
 import { CrmContexto, type ContextoDoCrm, type Escopo } from './contexto'
@@ -95,6 +96,9 @@ export function CrmLayout() {
     () => (veRepescagem ? todosOsLeads : todosOsLeads.filter((l) => l.fase !== 'repescagem' && l.fase !== 'historico')),
     [todosOsLeads, veRepescagem],
   )
+  // O DIA sai de TODOS os leads, e não da lente: a porção é por pessoa, e o gestor
+  // tem de ver a mesma fila que o vendedor vê.
+  const trabalho = useMemo(() => trabalhoDoDia(todosOsLeads, hoje), [todosOsLeads, hoje])
   const meu = useCallback((l: Lead) => (pessoa ? ehMeu(l, pessoa.id) : false), [pessoa])
 
   // Sem escolha guardada: quem vende abre nos "Meus"; a gestão, na Equipe — é o
@@ -151,10 +155,10 @@ export function CrmLayout() {
     () => ({
       // A fila de hoje mora na página de Leads desde 01/12/2026: o número ao
       // lado dela é o do que pede gesto hoje.
-      leads: visiveis.filter((l) => grupoDoHoje(l, hoje) !== null).length,
+      leads: visiveis.filter((l) => trabalho.aFazer.has(l.id)).length,
       conferir: paraConferir?.length ?? 0,
     }),
-    [visiveis, hoje, paraConferir],
+    [visiveis, trabalho, paraConferir],
   )
 
   const pagina = paginaDoCaminho(pathname)
@@ -166,6 +170,7 @@ export function CrmLayout() {
     leads,
     todosOsLeads,
     veRepescagem,
+    trabalho,
     visiveis,
     // Sem as pessoas não se sabe quem faz a repescagem: mostrar antes piscaria a
     // lista de um vendedor com leads que não são dele.

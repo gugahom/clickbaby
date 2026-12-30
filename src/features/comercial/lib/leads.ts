@@ -7,8 +7,8 @@ import { FUSO } from '@/lib/formato'
  * docs/painel-comercial.md).
  *
  * O PRAZO, A PRIORIDADE E A FASE VÊM PRONTOS DO BANCO (prazo = DPP − 10, a
- * legenda da planilha). Aqui mora só o que é da TELA: os rótulos, a fila do
- * "Hoje" e o link do WhatsApp.
+ * legenda da planilha). Aqui mora só o que é da TELA: os rótulos, os textos e o
+ * link do WhatsApp. O trabalho do dia está em `hoje.ts`.
  */
 
 type Enums = Database['public']['Enums']
@@ -215,12 +215,19 @@ export function dataCurtaDoInstante(iso: string): string {
   return dataCurtaFmt.format(new Date(iso))
 }
 
-/** "hoje", "ontem", "há 3 dias" — a distância de um contato. */
+/** "hoje", "ontem", "há 3 dias" — a distância de um contato; passado um mês, a data. */
 export function haQuantoTempo(iso: string, hoje: string): string {
   const dias = diasEntre(diaDoInstante(iso), hoje)
+  if (dias > 30) return `em ${dataCurtaDoInstante(iso)}`
   if (dias <= 0) return 'hoje'
   if (dias === 1) return 'ontem'
   return `há ${dias} dias`
+}
+
+/** Quantos dias faltam para a DPP, pela conta que o banco já fez do prazo. */
+export function diasAteDpp(lead: Pick<Lead, 'dpp' | 'prazoVenda' | 'diasParaPrazo'>): number | null {
+  if (!lead.dpp || !lead.prazoVenda || lead.diasParaPrazo === null) return null
+  return lead.diasParaPrazo + diasEntre(lead.prazoVenda, lead.dpp)
 }
 
 /** "em 10 dias", "hoje", "há 5 dias" — a distância da data provável do parto. */
@@ -233,8 +240,9 @@ export function distanciaDaDpp(dpp: string, hoje: string): string {
 }
 
 /**
- * O que corre para este lead, em palavras: na venda, o prazo ("prazo em 4 dias",
- * "prazo passou há 2 dias"); na repescagem, quanto falta para ele sair da lista.
+ * O que corre para este lead, em palavras: na venda, o prazo ("prazo em 4 dias")
+ * e, vencido ele, quanto falta para a DPP — conta que DESCE, no lugar do "passou há
+ * N dias"; na repescagem, quanto falta para ele sair da lista.
  */
 export function textoDoPrazo(lead: Lead): string | null {
   if (lead.fase === 'repescagem') {
@@ -247,8 +255,9 @@ export function textoDoPrazo(lead: Lead): string | null {
   if (d === 0) return 'prazo hoje'
   if (d === 1) return 'prazo amanhã'
   if (d > 1) return `prazo em ${d} dias`
-  if (d === -1) return 'prazo passou ontem'
-  return `prazo passou há ${-d} dias`
+  const paraDpp = diasAteDpp(lead)
+  if (paraDpp === null || paraDpp <= 0) return 'a DPP é hoje'
+  return paraDpp === 1 ? 'a DPP é amanhã' : `faltam ${paraDpp} dias para a DPP`
 }
 
 // ---------------------------------------------------------------------------
@@ -288,80 +297,23 @@ export function emTrabalho(lead: Lead): boolean {
 /**
  * O LEAD QUE NÃO ANDA (30/12/2026, o gestor: "tem muitos leads que ficam meio à
  * toa"). Sem DPP ele não tem prazo, nem repescagem, nem fim; sem ninguém com
- * ele, não aparece na lista de vendedor nenhum. Os dois se resolvem completando
- * a ficha.
+ * ele, não aparece na lista de vendedor nenhum. E a DPP a mais de dez meses é
+ * digitação — uma gestação não cabe nela. Os três se resolvem completando a ficha.
  */
 export function incompleto(lead: Lead): boolean {
-  return emTrabalho(lead) && (lead.dpp === null || lead.donos.length === 0)
+  return emTrabalho(lead) && (lead.dpp === null || lead.donos.length === 0 || (diasAteDpp(lead) ?? 0) > 300)
 }
-
-// ---------------------------------------------------------------------------
-// A FILA DO "HOJE"
-// ---------------------------------------------------------------------------
 
 /**
- * TODO LEAD ABERTO TEM UM PRÓXIMO PASSO, e o "Hoje" é a lista dos que pedem
- * um gesto agora. Um retorno agendado para depois tira o lead da fila até o
- * dia dele — é isso que deixa a lista curta o bastante para ser trabalhada.
- *
- * A ordem dos grupos é a de quem cobra: primeiro o que foi PROMETIDO e
- * atrasou, depois o que foi prometido para hoje, depois quem nunca ouviu da
- * empresa, a repescagem, e por último quem ficou sem próximo passo — o lead
- * que alguém tocou e largou, que é o que a planilha deixava sumir.
+ * "lembrete em 4 dias" e, vencido, "mandar mensagem". HÁ QUANTO TEMPO venceu não
+ * se diz (30/12/2026, o gestor: "lead atrasado há 1000 dias"): o que o vendedor
+ * precisa saber é o gesto, e não o tamanho do atraso.
  */
-export type GrupoDoHoje = 'atrasado' | 'hoje' | 'novo' | 'recorrente' | 'repescagem' | 'sem_passo'
-
-export const GRUPOS_DO_HOJE: { id: GrupoDoHoje; titulo: string; ajuda: string }[] = [
-  { id: 'atrasado', titulo: 'Retorno atrasado', ajuda: 'O retorno combinado já passou.' },
-  { id: 'hoje', titulo: 'Retorno para hoje', ajuda: 'Combinado para hoje.' },
-  { id: 'novo', titulo: 'Novos', ajuda: 'Ainda ninguém falou com a família.' },
-  { id: 'recorrente', titulo: 'Recorrentes', ajuda: 'Dez dias sem contato — mande uma mensagem para a família.' },
-  { id: 'repescagem', titulo: 'Repescagem', ajuda: 'A DPP passou e a repescagem ainda não chamou.' },
-  { id: 'sem_passo', titulo: 'Sem próximo passo', ajuda: 'Já houve contato, mas nenhum retorno está marcado.' },
-]
-
-export function grupoDoHoje(lead: Lead, hoje: string): GrupoDoHoje | null {
-  if (!emTrabalho(lead)) return null
-  if (lead.proximoRetornoEm) {
-    const dia = diaDoInstante(lead.proximoRetornoEm)
-    if (dia < hoje) return 'atrasado'
-    if (dia === hoje) return 'hoje'
-    return null
-  }
-  if (lead.fase === 'repescagem' && lead.contatosNaRepescagem === 0) return 'repescagem'
-  // "Novo" é a SITUAÇÃO, e não a contagem de contatos (01/12/2026): o lead que
-  // veio da planilha já em contato não tem contato registrado AQUI — a planilha
-  // não diz quando foi —, e chamá-lo de novo mandaria falar de novo com quem já
-  // ouviu da empresa. No lead criado no CRM as duas coisas coincidem.
-  if (lead.situacao === 'novo') return 'novo'
-  // O LEMBRETE DE 10 DIAS é o próximo passo de quem já ouviu da empresa e não
-  // tem retorno marcado (01/12/2026): vencido, o lead volta à fila; ainda não,
-  // ele sai dela até o dia do lembrete — a fila fica com o que pede gesto HOJE.
-  if (lead.lembreteVencido) return 'recorrente'
-  if (lead.proximoLembreteEm) return null
-  return 'sem_passo'
-}
-
-/** Tem retorno prometido para hoje ou antes: vem no alto da fila, de qualquer mês. */
-export function ehCombinado(lead: Lead, hoje: string): boolean {
-  const g = grupoDoHoje(lead, hoje)
-  return g === 'atrasado' || g === 'hoje'
-}
-
-/** O resto da fila — a parte que se divide pelo mês da DPP (16/12/2026). */
-export function filaSemCombinados(leads: Lead[], hoje: string): Lead[] {
-  return leads.filter((l) => grupoDoHoje(l, hoje) !== null && !ehCombinado(l, hoje))
-}
-
-/** "lembrete hoje", "lembrete em 4 dias", "lembrete venceu há 2 dias". */
 export function textoDoLembrete(lead: Pick<Lead, 'proximoLembreteEm'>, hoje: string): string | null {
   if (!lead.proximoLembreteEm) return null
   const d = diasEntre(hoje, lead.proximoLembreteEm)
-  if (d === 0) return 'lembrete hoje'
-  if (d === 1) return 'lembrete amanhã'
-  if (d > 1) return `lembrete em ${d} dias`
-  if (d === -1) return 'lembrete venceu ontem'
-  return `lembrete venceu há ${-d} dias`
+  if (d <= 0) return 'mandar mensagem'
+  return d === 1 ? 'lembrete amanhã' : `lembrete em ${d} dias`
 }
 
 /** Dentro de um grupo, o prazo mais apertado primeiro; sem DPP, no fim. */

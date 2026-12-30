@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { PessoaDoComercial } from '../api/useLeads'
+import type { TrabalhoDoDia } from '../lib/hoje'
 import type { Lead, ResultadoContato } from '../lib/leads'
 
 /**
@@ -22,6 +23,8 @@ export interface ContextoDoCrm {
   todosOsLeads: Lead[]
   /** Vê a repescagem e o histórico: quem a faz, ou a gestão. */
   veRepescagem: boolean
+  /** O que falta atender hoje e o que já foi atendido, do time inteiro (30/12/2026). */
+  trabalho: TrabalhoDoDia
   /** Os da lente escolhida — "Meus" ou "Equipe". */
   visiveis: Lead[]
   carregando: boolean

@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase'
 import { buscarTudo } from '@/features/quadro/api/useQuadro'
 import { telasEfetivas } from '@/features/auth/telas'
 import type { Json } from '@/types/database'
+import { somarDias } from '../lib/leads'
 import type {
   CanalContato,
   FaseDoLead,
@@ -178,6 +179,43 @@ export interface Contato {
   nota: string | null
   ocorridoEm: string
   pessoaId: string | null
+}
+
+/** Um contato de hoje, de qualquer pessoa — o andamento que o gestor acompanha. */
+export interface ContatoDoDia {
+  leadId: string
+  pessoaId: string
+  canal: CanalContato
+  resultado: ResultadoContato
+  ocorridoEm: string
+}
+
+/** Os contatos do dia ('YYYY-MM-DD', em Brasília), do mais recente para trás. */
+export function useContatosDoDia(dia: string, ligado: boolean) {
+  return useQuery({
+    queryKey: [...CHAVE, 'contatos-do-dia', dia],
+    enabled: ligado,
+    queryFn: async (): Promise<ContatoDoDia[]> => {
+      const linhas = await buscarTudo((de, ate) =>
+        supabase
+          .from('contatos_do_lead')
+          .select('id, lead_id, pessoa_id, canal, resultado, ocorrido_em', { count: 'exact' })
+          .gte('ocorrido_em', `${dia}T00:00:00-03:00`)
+          .lt('ocorrido_em', `${somarDias(dia, 1)}T00:00:00-03:00`)
+          .order('ocorrido_em', { ascending: false })
+          .order('id', { ascending: false })
+          .range(de, ate),
+      )
+      return linhas.map((c) => ({
+        leadId: c.lead_id,
+        pessoaId: c.pessoa_id,
+        canal: c.canal,
+        resultado: c.resultado,
+        ocorridoEm: c.ocorrido_em,
+      }))
+    },
+    refetchInterval: 60_000,
+  })
 }
 
 export interface EventoDoLead {

@@ -170,14 +170,15 @@ sem lucide, sem as cores dele. Os gráficos dele ficam para a página de Desempe
 
 ### As páginas (`crm/navegacao.ts`, a tabela única)
 
-- **Início** — saudação, quatro números (para hoje, urgentes, em negociação, fechados no mês com a
-  conversão e a comparação com o mês anterior quando ele tem dado), a **fila de hoje** em cinco
-  grupos (retorno atrasado, retorno de hoje, novos, repescagem, sem próximo passo) e a **agenda** dos
-  retornos dos próximos sete dias.
-- **Leads** — a planilha como tabela: visões com contagem (Para hoje, Em venda, Repescagem,
-  Recorrentes, Sem próximo passo, Urgentes, Atenção, Incompletos, Histórico, Fechados, Perdidos,
-  Todos — Repescagem e Histórico só para quem faz a repescagem e a gestão), busca e filtros (maternidade, origem, prioridade,
-  vendedor), colunas que ordenam, 25 por página. No celular vira lista de cartões.
+- **Início** — duas caras (30/12/2026). Quem vende vê **o dia**: quantas famílias atender hoje, em
+  urgentes, normais e repescagem, um quadradinho por família, e as primeiras da fila. A gestão vê **o
+  dia do time**: quanto falta a cada pessoa, o que já foi atendido e como ficou. Embaixo, metas, a
+  semana e o ranking.
+- **Leads** — a planilha como tabela, com as **abas dos meses** no alto (30/12/2026): "Para hoje", um
+  mês de DPP por aba, "Sem DPP" e "Todos os meses". Dentro do mês, o placar e as visões (Em venda,
+  Urgentes, Atenção, Recorrentes, Repescagem, Incompletos, Fechados, Perdidos, Histórico, Todos os
+  leads — Repescagem e Histórico só para quem faz a repescagem e a gestão), busca e filtros
+  (maternidade, origem, prioridade, vendedor), colunas que ordenam. No celular vira lista de cartões.
 - **Funil** — colunas por situação (Novos, Em contato, Negociando, e Fechou/Perdido do mês),
   ordenadas pelo próximo passo. Arrastar (só no mouse) abre o MESMO gesto da ficha: registrar
   contato (já com "mandou proposta" em Negociando), fechou, perdido.
@@ -195,7 +196,7 @@ sem lucide, sem as cores dele. Os gráficos dele ficam para a página de Desempe
   tocar em outro lead troca a ficha. No alto, a contagem do prazo no lugar do retrato, WhatsApp e
   Registrar contato à vista, o resto em "Mais". No corpo: próximo passo, régua do prazo, detalhes,
   atividade.
-- **A lente Meus · Equipe** no cabeçalho vale para Início, Leads e Funil.
+- **A lente Meus · Equipe** no cabeçalho vale para Leads, Funil e Agenda; o Início tem o filtro dele.
 - **A busca rápida** (Ctrl K, ⌘ K, "/") acha a família pelo nome ou pelo telefone, leva a qualquer
   página e cria lead.
 - **A cor é da casa:** a barra no índigo da marca, o rosa marcando a página aberta, siglas de
@@ -271,6 +272,9 @@ Falta:
 - **A função Vendedor e a linha do tempo do lead** (30/12/2026; migrations `20261230200001` e
   `20261230200002`): o papel, as fases pela DPP, a venda da repescagem para quem a faz e a conferência
   das vendas antigas.
+- **O trabalho de hoje em porção, os dois Inícios e as abas de mês** (30/12/2026, sem migration): os
+  normais têm teto de 10 por pessoa por dia, e o número só desce (`lib/hoje.ts`; o detalhe está no
+  CLAUDE.md, seção 13).
 
 ---
 

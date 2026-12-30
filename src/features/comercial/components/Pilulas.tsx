@@ -5,6 +5,7 @@ import {
   ROTULO_PRIORIDADE,
   ROTULO_SITUACAO,
   dataHoraCurta,
+  diasAteDpp,
   diaCurto,
   diaDoInstante,
   diasEntre,
@@ -14,6 +15,7 @@ import {
   type Lead,
   type Prioridade,
 } from '../lib/leads'
+import { DIAS_ENTRE_CONTATOS_DA_REPESCAGEM } from '../lib/hoje'
 
 /**
  * A COR DE CADA PRIORIDADE é a legenda da planilha do comercial, traduzida
@@ -63,6 +65,8 @@ export function DataProvavel({
   }
   const faltam = diasEntre(hoje, lead.dpp)
   const distancia = distanciaDaDpp(lead.dpp, hoje)
+  // Passado o mês, a data basta: "há 200 dias" não ajuda ninguém.
+  const mostrarDistancia = !soAData && faltam >= -30 && (grande || faltam <= 0)
   return (
     <span
       title={`Data provável do parto: ${diaCurto(lead.dpp)}/${lead.dpp.slice(0, 4)} — ${distancia}`}
@@ -74,7 +78,43 @@ export function DataProvavel({
     >
       <span className="text-[0.8em] font-bold opacity-85">DPP</span>
       {diaCurto(lead.dpp)}
-      {!soAData && (grande || faltam <= 0) && <span className="text-[0.8em] font-bold opacity-85">{distancia}</span>}
+      {mostrarDistancia && <span className="text-[0.8em] font-bold opacity-85">{distancia}</span>}
+    </span>
+  )
+}
+
+/**
+ * O PRÓXIMO PASSO DO LEAD, um só, na ordem em que manda: o combinado com a
+ * família, o primeiro contato, a mensagem de dez em dez dias — e, na repescagem,
+ * a próxima chamada.
+ */
+export function PilulaProximoPasso({ lead, hoje }: { lead: Lead; hoje: string }) {
+  if (lead.proximoRetornoEm) return <PilulaRetorno quando={lead.proximoRetornoEm} hoje={hoje} />
+  if (lead.fase === 'historico') return null
+  if (lead.situacao === 'novo') return <Gesto cheio>Primeiro contato</Gesto>
+  if (lead.fase === 'repescagem') {
+    const faltam =
+      lead.contatosNaRepescagem > 0 && lead.ultimoContatoEm
+        ? DIAS_ENTRE_CONTATOS_DA_REPESCAGEM - diasEntre(diaDoInstante(lead.ultimoContatoEm), hoje)
+        : 0
+    if (faltam <= 0) return <Gesto cheio>Chamar</Gesto>
+    return <Gesto>{faltam === 1 ? 'Chamar amanhã' : `Chamar em ${faltam} dias`}</Gesto>
+  }
+  // Lembrete para depois da DPP não é passo de ninguém: até lá o lead terá ido
+  // para a repescagem.
+  if (!lead.lembreteVencido && lead.dpp && lead.proximoLembreteEm && lead.proximoLembreteEm.slice(0, 10) > lead.dpp) return null
+  return <PilulaLembrete lead={lead} hoje={hoje} />
+}
+
+function Gesto({ cheio = false, children }: { cheio?: boolean; children: string }) {
+  return (
+    <span
+      className={clsx(
+        'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold whitespace-nowrap',
+        cheio ? 'bg-marca text-white' : 'bg-marca-suave text-marca',
+      )}
+    >
+      {children}
     </span>
   )
 }
@@ -141,8 +181,11 @@ export function ContagemDoPrazo({ lead, className }: { lead: Lead; className?: s
     )
   }
 
-  const numero = d < 0 ? -d : d
-  const legenda = d === 0 ? 'hoje' : d < 0 ? (numero === 1 ? 'dia atrás' : 'dias atrás') : numero === 1 ? 'dia' : 'dias'
+  // PRAZO VENCIDO: o quadrado passa a contar para a DPP (30/12/2026). Um número que
+  // cresce para trás diz só que está atrasado; este diz quanto tempo ainda há.
+  const paraDpp = d < 0 ? (diasAteDpp(lead) ?? 0) : null
+  const numero = paraDpp ?? d
+  const legenda = paraDpp !== null ? 'p/ DPP' : d === 0 ? 'hoje' : numero === 1 ? 'dia' : 'dias'
 
   return (
     <div
@@ -153,7 +196,7 @@ export function ContagemDoPrazo({ lead, className }: { lead: Lead; className?: s
       )}
       title={`${ROTULO_PRIORIDADE[lead.prioridade]} — ${DESCRICAO_PRIORIDADE[lead.prioridade]}`}
     >
-      <span className="text-xl leading-none font-extrabold tracking-tight">{d === 0 ? '0' : numero}</span>
+      <span className="text-xl leading-none font-extrabold tracking-tight">{numero}</span>
       <span className="mt-0.5 text-[10px] leading-none font-bold">{legenda}</span>
     </div>
   )
@@ -219,7 +262,7 @@ export function PilulaSituacao({ lead }: { lead: Lead }) {
 
 /**
  * A CONTAGEM EM PÍLULA, para a tabela e o Funil, onde o quadrado da
- * `ContagemDoPrazo` não cabe: "4 dias", "hoje", "passou há 3". Mesma cor,
+ * `ContagemDoPrazo` não cabe: "4 dias", "hoje", "vencido". Mesma cor,
  * mesma régua.
  */
 export function PilulaPrazo({ lead }: { lead: Lead }) {
@@ -227,7 +270,7 @@ export function PilulaPrazo({ lead }: { lead: Lead }) {
   if (d === null || lead.prioridade === null) {
     return <span className="text-xs text-muted-foreground">{lead.dpp ? '—' : 'sem DPP'}</span>
   }
-  const texto = d === 0 ? 'hoje' : d > 0 ? `${d} ${d === 1 ? 'dia' : 'dias'}` : `passou há ${-d}`
+  const texto = d === 0 ? 'hoje' : d > 0 ? `${d} ${d === 1 ? 'dia' : 'dias'}` : 'vencido'
   return (
     <span
       className={clsx(

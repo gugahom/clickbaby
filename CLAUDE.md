@@ -2418,8 +2418,24 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
     vendedor do hospital. Só a gestão escolhe outra pessoa. As vendas ANTIGAS não mudam sozinhas
     (decisão do gestor): `vendas_para_conferir` lista as que parecem da repescagem, em Ajustes →
     **Conferir vendas**, e a gestão passa para quem vendeu ou confirma que está certo.
-  * **OS LEADS "À TOA"** têm nome na tela: **Incompletos** (sem DPP ou sem ninguém com ele — sem a
-    DPP o lead não tem fim) e **Histórico**, com atalho no Início.
+  * **OS LEADS "À TOA"** têm nome na tela: **Incompletos** (sem DPP, sem ninguém com ele, ou com a DPP
+    a mais de dez meses, que é digitação) e **Histórico**, com atalho no Início da gestão.
+  **O TRABALHO DE HOJE É UMA PORÇÃO** (30/12/2026, pedido do gestor: "parece que ele tem 150 leads
+  para trabalhar"). A fila trazia tudo o que estava vencido; agora o dia é a soma de três grupos, em
+  `lib/hoje.ts` (`trabalhoDoDia`, a ÚNICA definição — Início, Leads, o número da barra e o painel do
+  gestor leem dela):
+  * **URGENTES** (prazo em até 2 dias ou vencido, até a DPP) e **REPESCAGEM** entram todos. **NORMAIS
+    têm teto: `NORMAIS_POR_DIA` (10) por pessoa** — o número do exemplo do gestor. O retorno prometido
+    e o lead chegado de ontem para hoje entram sempre; o resto das vagas é dos novos parados e dos sem
+    contato há 10 dias, do parto mais próximo para o mais distante. O que não coube entra amanhã.
+  * **O NÚMERO SÓ DESCE**: a vaga de quem já foi atendido hoje NÃO é ocupada por outro. É o que faz
+    "atendeu 5, diminuiu 5" na tela do gestor; quem mexer aqui tem de manter isso.
+  * Na repescagem, sem retorno, o lead volta 3 dias depois do último contato
+    (`DIAS_ENTRE_CONTATOS_DA_REPESCAGEM`) — antes ele não saía da fila nem depois de atendido.
+  * **NADA CONTA PARA TRÁS** (o "atrasado há 1000 dias"): prazo vencido mostra quantos dias FALTAM para
+    a DPP, lembrete vencido é "Mandar mensagem", contato de mais de um mês vira data.
+  * Medido com as seis abas da planilha em 30/12: a carteira de 178 em venda pedia contato inteira e
+    passou a pedir 48 no primeiro dia (38 urgentes sem contato registrado + 10).
   **FECHOU, O CASO NASCE NO CRM** (24/11/2026, fase B, migration `20261124150001`). `fechar_lead`
   cria o caso, lança a venda, grava o contrato e fecha o lead NUMA TRANSAÇÃO; **a linha do PACOTE é
   obrigatória** ali (decisão do usuário) — pelo Calendário segue opcional. O CONTRATO também era, e
@@ -2529,14 +2545,15 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
   * **O DESEMPENHO** (`desempenho_do_comercial`): por pessoa e dia, o vendido (linhas de
     `vendas_do_caso` lançadas no dia — **a venda conta para quem a LANÇOU**, que no CRM é quem
     apertou "Fechou"), os casos com venda e os contatos registrados. Soma do banco.
-  * **NA TELA** (`paginas/InicioDoCrm.tsx`, o desenho do gestor): quatro cartões que levam às
-    visões de Leads (Para hoje, Urgente, Atenção, Recorrentes), a meta da semana e a do time, a
-    semana dia a dia (vendido e contatos, com setas para as semanas de antes) e o RANKING do time
-    com período e métrica. Quem vende vê o seu; a GESTÃO (tela Equipe) vê o geral e filtra por
-    vendedor — tocar numa pessoa do ranking põe o Início nela. **A FILA DE HOJE SAIU DO INÍCIO**
-    (decisão do usuário): é a primeira visão da página de Leads, "Para hoje" (`FilaDeHoje`), com o
-    grupo novo "Recorrentes". O lead com lembrete marcado e ainda não vencido SAI da fila até o
-    dia dele, e não conta como "sem próximo passo". As metas se definem em Ajustes → **Metas**
+  * **NA TELA** (`paginas/InicioDoCrm.tsx`), DUAS CARAS desde 30/12/2026 (os quatro cartões de
+    01/12 saíram: somavam a carteira inteira). **QUEM VENDE** vê o DIA dele (`MeuDia`): um número só, os
+    três grupos com UM QUADRADINHO POR FAMÍLIA (vira verde quando atendida), as quatro primeiras já com
+    WhatsApp e Registrar, e "Ver além de hoje" no pé — nenhum total de carteira. **A GESTÃO** (tela
+    Equipe) vê o DIA DO TIME (`DiaDoTime`): por pessoa, quanto falta, quanto já andou e o último contato;
+    abrindo, o que ela atendeu (com o resultado, a situação e o próximo passo) e o que falta. Escolher
+    alguém no filtro ou no ranking mostra o dia dessa pessoa. O contato é de quem o registrou
+    (`useContatosDoDia`); a lista relê a cada minuto. Embaixo, igual para os dois: a meta da semana e a
+    do time, a semana dia a dia e o RANKING. As metas se definem em Ajustes → **Metas**
     (`MetasDoCrm`). E a barra do CRM, recolhida, ABRE POR CIMA no mouse, como a do Quadro; o
     botão do rodapé fixa ou recolhe.
 - **A TELA COMERCIAL** (01/10/2026, migrations `20261001001602` e `20261001001607`) é a sétima,
@@ -2579,9 +2596,11 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
     na tabela, no funil e na ficha; passada a data, rosa, com "há N dias". O prazo da venda (DPP − 10) segue
     ao lado, menor.
   * **A LISTA SE DIVIDE PELO MÊS DA DPP** (`lib/meses.ts`), como as abas da planilha, e não pelo da
-    entrada: os importados entraram todos no mesmo dia. Cada mês abre e fecha e traz o placar (abertos,
-    fecharam com a conversão, perdidos). Nascem abertos o mês de agora e os que têm urgente. Em "Para
-    hoje", o retorno combinado fica em cima, fora dos meses: promessa não se esconde num mês fechado.
+    entrada: os importados entraram todos no mesmo dia. Desde 30/12/2026 os meses são ABAS no alto e
+    presas à tela (`AbasDeMes`, pedido do gestor: "como era lá no Excel"; antes eram seções que abriam e
+    fechavam no meio da lista), com o placar do mês embaixo (abertos, fecharam com a conversão, perdidos).
+    "Para hoje" é a primeira aba, sem mês. As visões (Em venda, Urgentes, Fechados…) recortam dentro do
+    mês; os NÚMEROS delas só a gestão vê. "Sem próximo passo" saiu: todo lead aberto tem um.
   * **OS NOMES DOS FILTROS SÃO SÓ O COMERCIAL** (`doComercial`): quem tem a função Vendedor; sem ninguém
     com ela, quem tem a tela e não é da gestão — e, da gestão, só quem atende uma maternidade ou faz a
     repescagem.
