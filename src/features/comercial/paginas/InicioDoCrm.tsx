@@ -21,7 +21,7 @@ import { useCrm } from '../crm/contexto'
 import { useVendasParaConferir } from '../api/useConferencia'
 import { DiaDoTime } from '../components/DiaDoTime'
 import { MeuDia } from '../components/MeuDia'
-import { diaCurto, ehMeu, incompleto, noHistorico } from '../lib/leads'
+import { diaCurto, ehMeu, incompleto, noHistorico, semVendedor } from '../lib/leads'
 
 /**
  * O INÍCIO DO CRM, uma tela de uma lida. DUAS CARAS desde 30/12/2026:
@@ -123,6 +123,12 @@ export function InicioDoCrm() {
               n: paraConferir,
               um: 'venda para conferir quem vendeu',
               varios: 'vendas para conferir quem vendeu',
+            },
+            {
+              para: '/comercial/leads?visao=sem_vendedor',
+              n: gestao ? carteira.filter(semVendedor).length : 0,
+              um: 'lead sem vendedor',
+              varios: 'leads sem vendedor',
             },
             {
               para: '/comercial/leads?visao=incompletos',

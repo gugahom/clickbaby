@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import clsx from 'clsx'
 import { IconeCheck } from '@/components/ui/icones'
-import { GRUPOS_DO_DIA, contar, grupoDoLead, porOrdemDoDia, type GrupoDoDia, type TrabalhoDoDia } from '../lib/hoje'
+import { GRUPOS_DO_DIA, contar, grupoDoLead, porOrdemDoDia, porQueHoje, type GrupoDoDia, type TrabalhoDoDia } from '../lib/hoje'
 import { emTrabalho, type Lead } from '../lib/leads'
 import { LinhaDoLead } from './LinhaDoLead'
 
@@ -106,7 +106,13 @@ export function MeuDia({
           <ul className={clsx('mt-6 grid gap-x-8 gap-y-6', grupos.length > 1 && 'sm:grid-cols-2', grupos.length > 2 && 'lg:grid-cols-3')}>
             {grupos.map((g) => (
               <li key={g.id}>
-                <Grupo grupo={g} falta={falta[g.id]} feito={feito[g.id]} ligado={!nome} />
+                <Grupo
+                  grupo={g}
+                  falta={falta[g.id]}
+                  feito={feito[g.id]}
+                  porQue={porQueHoje(leads.filter((l) => trabalho.aFazer.get(l.id) === g.id), hoje)}
+                  ligado={!nome}
+                />
               </li>
             ))}
           </ul>
@@ -156,11 +162,14 @@ function Grupo({
   grupo,
   falta,
   feito,
+  porQue,
   ligado,
 }: {
   grupo: (typeof GRUPOS_DO_DIA)[number]
   falta: number
   feito: number
+  /** O que forma o número: "38 sem contato registrado". */
+  porQue: string
   /** Leva à fila de hoje só com este grupo — na fila de quem está logado. */
   ligado: boolean
 }) {
@@ -173,6 +182,7 @@ function Grupo({
         <span className="text-base font-bold group-hover:underline">{falta === 1 ? grupo.um : grupo.varios}</span>
       </span>
       <span className="mt-1 block text-xs text-muted-foreground">{grupo.ajuda}</span>
+      {porQue && <span className="mt-0.5 block text-xs font-semibold">{porQue}</span>}
       {falta + feito > 0 && (
         <span aria-hidden="true" className="mt-3 flex flex-wrap gap-1">
           {Array.from({ length: feito }, (_, i) => (

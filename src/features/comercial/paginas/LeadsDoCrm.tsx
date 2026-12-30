@@ -26,6 +26,7 @@ import {
   noHistorico,
   nomeDoLead,
   normalizarBusca,
+  semVendedor,
   telefoneLegivel,
   textoDaSaida,
   type Lead,
@@ -41,7 +42,7 @@ import { agruparPorMes, mesDoLead, nomeDoMes, resumosPorMes } from '../lib/meses
  * A LINHA DO TEMPO ESTÁ NELAS (30/12/2026): Em venda até a DPP, Repescagem nos 10
  * dias seguintes, Histórico depois. As duas últimas só aparecem para quem faz a
  * repescagem e para a gestão. INCOMPLETOS são os leads que não andam: sem DPP não
- * há prazo nem fim, sem vendedor não aparecem na lista de ninguém.
+ * há prazo nem fim. SEM VENDEDOR, não aparecem na lista de ninguém.
  *
  * "Para hoje" deixou de ser uma visão e virou a primeira ABA, ao lado dos meses.
  */
@@ -52,6 +53,7 @@ type Visao =
   | 'atencao'
   | 'repescagem'
   | 'incompletos'
+  | 'sem_vendedor'
   | 'historico'
   | 'fechados'
   | 'perdidos'
@@ -98,6 +100,12 @@ const VISOES: {
     filtro: (l) => l.fase === 'repescagem',
     ordem: { coluna: 'prazo', direcao: 'asc' },
     daRepescagem: true,
+  },
+  {
+    id: 'sem_vendedor',
+    rotulo: 'Sem vendedor',
+    filtro: semVendedor,
+    ordem: { coluna: 'prazo', direcao: 'asc' },
   },
   {
     id: 'incompletos',
@@ -408,8 +416,14 @@ export function LeadsDoCrm() {
       )}
       {visao?.id === 'incompletos' && linhas.length > 0 && (
         <p className="mt-4 text-sm text-muted-foreground">
-          Falta a DPP, falta quem atende, ou a DPP está a mais de dez meses — quase sempre erro de digitação. Sem isso o
-          lead não entra direito na fila de ninguém. Abra a ficha e complete.
+          Falta a DPP, ou ela está a mais de dez meses — quase sempre erro de digitação. Sem ela o lead não entra
+          direito na fila. Abra a ficha e complete.
+        </p>
+      )}
+      {visao?.id === 'sem_vendedor' && linhas.length > 0 && (
+        <p className="mt-4 text-sm text-muted-foreground">
+          Estes leads não estão com ninguém que tenha a função Vendedor, e por isso não entram na fila de hoje. Abra a
+          ficha e use Mais, Passar para outra pessoa.
         </p>
       )}
 

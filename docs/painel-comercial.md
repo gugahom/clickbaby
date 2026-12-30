@@ -176,7 +176,7 @@ sem lucide, sem as cores dele. Os gráficos dele ficam para a página de Desempe
   semana e o ranking.
 - **Leads** — a planilha como tabela, com as **abas dos meses** no alto (30/12/2026): "Para hoje", um
   mês de DPP por aba, "Sem DPP" e "Todos os meses". Dentro do mês, o placar e as visões (Em venda,
-  Urgentes, Atenção, Recorrentes, Repescagem, Incompletos, Fechados, Perdidos, Histórico, Todos os
+  Urgentes, Atenção, Recorrentes, Repescagem, Sem vendedor, Incompletos, Fechados, Perdidos, Histórico, Todos os
   leads — Repescagem e Histórico só para quem faz a repescagem e a gestão), busca e filtros
   (maternidade, origem, prioridade, vendedor), colunas que ordenam. No celular vira lista de cartões.
 - **Funil** — colunas por situação (Novos, Em contato, Negociando, e Fechou/Perdido do mês),
@@ -273,7 +273,8 @@ Falta:
   `20261230200002`): o papel, as fases pela DPP, a venda da repescagem para quem a faz e a conferência
   das vendas antigas.
 - **O trabalho de hoje em porção, os dois Inícios e as abas de mês** (30/12/2026, sem migration): os
-  normais têm teto de 10 por pessoa por dia, e o número só desce (`lib/hoje.ts`; o detalhe está no
+  normais têm teto de 10 por pessoa por dia, e o número só desce (`lib/hoje.ts`). As listas só trazem
+  quem tem a função Vendedor, e o lead no nome de outra pessoa vai para "Sem vendedor" (o detalhe está no
   CLAUDE.md, seção 13).
 
 ---

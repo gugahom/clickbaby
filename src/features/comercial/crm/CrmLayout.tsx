@@ -85,7 +85,8 @@ export function CrmLayout() {
   // da sessão: a gestão marca alguém e a fila muda sem ninguém recarregar.
   const gestao = useTelas().has('equipe')
   const quemFaz = useMemo(() => pessoas.filter((p) => p.fazRepescagem && p.podeReceber), [pessoas])
-  const todosOsLeads = useMemo(() => comDono(doBanco ?? [], quemFaz), [doBanco, quemFaz])
+  const quemVende = useMemo(() => new Set(pessoas.filter((p) => p.podeReceber).map((p) => p.id)), [pessoas])
+  const todosOsLeads = useMemo(() => comDono(doBanco ?? [], quemFaz, quemVende), [doBanco, quemFaz, quemVende])
 
   // PASSOU DA DPP, SOME DA LISTA DO VENDEDOR (30/12/2026, pedido do gestor): a
   // repescagem e o histórico só aparecem para quem a faz — e para a gestão. Corte

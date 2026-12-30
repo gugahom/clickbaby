@@ -310,7 +310,7 @@ export function DialogoPassar({ lead, onFechar }: { lead: Lead; onFechar: () => 
               variante="campo"
             />
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">Só aparece quem tem a tela Comercial.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Só aparece quem tem a função Vendedor.</p>
         </div>
         <CampoNota rotulo="Por quê" valor={motivo} aoMudar={setMotivo} placeholder="Férias, maternidade nova…" />
       </div>

@@ -34,7 +34,7 @@ export function useQuemVende(): {
     return time.length > 0 ? time : pessoas.filter((p) => p.podeReceber)
   }, [gestao, pessoas, daMaternidade])
   const creditaveis = useMemo(
-    () => new Set(gestao ? pessoas.filter((p) => p.podeReceber).map((p) => p.id) : []),
+    () => new Set(gestao ? pessoas.filter((p) => p.temTela).map((p) => p.id) : []),
     [gestao, pessoas],
   )
   return { gestao, vendedores, creditaveis }
