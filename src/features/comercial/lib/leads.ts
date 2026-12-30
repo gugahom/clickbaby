@@ -339,9 +339,11 @@ export function porPrazo(a: Lead, b: Lead): number {
  * repescagem, que atende todas as maternidades. Enquanto ninguém estiver marcado
  * para a repescagem, continua com o vendedor: nenhum lead fica órfão.
  *
- * O LEAD ABERTO NO NOME DE QUEM NÃO VENDE fica SEM VENDEDOR: contado no nome de
- * alguém fora do time, ele inflava o total do dia sem estar na fila de ninguém. O
- * nome guardado continua em `vendedorNome`, e o que já encerrou não muda.
+ * O LEAD NO NOME DE QUEM NÃO VENDE fica SEM VENDEDOR: contado no nome de alguém fora
+ * do time, ele inflava o total do dia sem estar na fila de ninguém. Vale também para o
+ * que já encerrou (30/12/2026, segunda volta do gestor): quem não é do comercial não
+ * aparece em lista nenhuma dele. O banco guarda quem foi (`vendedorId`), e a venda
+ * continua no caso, no nome de quem vendeu.
  */
 export function comDono(
   leads: Lead[],
@@ -355,7 +357,7 @@ export function comDono(
       return { ...l, donos, donoNome, comRepescagem: true }
     }
     // Sem a lista de quem vende, ninguém perde o lead.
-    const foraDoTime = quemVende.size > 0 && estaAberto(l) && l.vendedorId !== null && !quemVende.has(l.vendedorId)
+    const foraDoTime = quemVende.size > 0 && l.vendedorId !== null && !quemVende.has(l.vendedorId)
     return foraDoTime ? { ...l, donos: [], donoNome: null } : l
   })
 }

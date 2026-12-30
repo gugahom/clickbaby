@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { IconeCalendario } from '@/components/ui/icones'
+import { IconeCalendario, IconeRepetir } from '@/components/ui/icones'
 import {
   DESCRICAO_PRIORIDADE,
   ROTULO_PRIORIDADE,
@@ -15,7 +15,7 @@ import {
   type Lead,
   type Prioridade,
 } from '../lib/leads'
-import { DIAS_ENTRE_CONTATOS_DA_REPESCAGEM } from '../lib/hoje'
+import { DIAS_DO_PARTO_PERTO, DIAS_ENTRE_CONTATOS_DA_REPESCAGEM, DIAS_ENTRE_LEMBRETES, ehRecorrente } from '../lib/hoje'
 
 /**
  * A COR DE CADA PRIORIDADE é a legenda da planilha do comercial, traduzida
@@ -280,6 +280,25 @@ export function PilulaPrazo({ lead }: { lead: Lead }) {
       title={`${ROTULO_PRIORIDADE[lead.prioridade]} — ${DESCRICAO_PRIORIDADE[lead.prioridade]}`}
     >
       {texto}
+    </span>
+  )
+}
+
+/**
+ * A MARCA DO RECORRENTE (30/12/2026, pedido do gestor: "uma marcação para ele saber
+ * que esse lead é um recorrente de 10 em 10 dias"). Só no parto distante; de contorno,
+ * porque é o contrário de um chamado: diz que este não tem pressa.
+ */
+export function MarcaRecorrente({ lead, curta = false }: { lead: Lead; curta?: boolean }) {
+  if (!ehRecorrente(lead)) return null
+  return (
+    <span
+      title={`Parto a mais de ${DIAS_DO_PARTO_PERTO} dias: basta uma mensagem a cada ${DIAS_ENTRE_LEMBRETES} dias. Não entra no número de leads para hoje.`}
+      className="inline-flex flex-shrink-0 items-center gap-1 rounded-full border border-border px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-muted-foreground"
+    >
+      <IconeRepetir className="size-3" />
+      {!curta && 'Recorrente: '}
+      {DIAS_ENTRE_LEMBRETES} em {DIAS_ENTRE_LEMBRETES} dias
     </span>
   )
 }

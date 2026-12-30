@@ -295,7 +295,7 @@ export function DialogoPassar({ lead, onFechar }: { lead: Lead; onFechar: () => 
       <div className="space-y-4">
         <Quem lead={lead} />
         <p className="text-sm">
-          Hoje com <span className="font-semibold">{lead.vendedorNome ?? 'ninguém'}</span>.
+          Hoje com <span className="font-semibold">{lead.donoNome ?? 'ninguém'}</span>.
         </p>
         <div>
           <span className="text-sm font-medium">Para quem</span>

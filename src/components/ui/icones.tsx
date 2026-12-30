@@ -942,6 +942,18 @@ export function IconeImportar({ className }: PropsIcone) {
 }
 
 /** O alvo — a página de Metas do CRM (01/12/2026). */
+/** O que volta de tempos em tempos: o lead recorrente do CRM. */
+export function IconeRepetir({ className }: PropsIcone) {
+  return (
+    <Traco className={className}>
+      <path d="M4 11a8 8 0 0 1 14-4.5L20 8" />
+      <path d="M20 3.5V8h-4.5" />
+      <path d="M20 13a8 8 0 0 1-14 4.5L4 16" />
+      <path d="M4 20.5V16h4.5" />
+    </Traco>
+  )
+}
+
 export function IconeAlvo({ className }: PropsIcone) {
   return (
     <Traco className={className}>

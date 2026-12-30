@@ -315,3 +315,9 @@ Decidido com o usuário nesse dia, em cima do que o gestor já tinha dito em 18/
    planilha "Partos 2026" diz que é a Vavá; a lente "Meus" do Pós-venda pode ser "quem faz
    repescagem", ou todo mundo vê tudo.
 3. **"CELL GUI / CELL RAFA"** — ainda aberto.
+
+## Parto distante é recorrente (30/12/2026)
+
+O lead em venda com o parto a mais de 30 dias (`DIAS_DO_PARTO_PERTO`) não entra no número de hoje: vive na
+seção **Recorrentes** da fila, com a marca "Recorrente: 10 em 10 dias". O retorno combinado com a família é a
+exceção, e conta. A regra está em `src/features/comercial/lib/hoje.ts`.

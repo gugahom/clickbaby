@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import clsx from 'clsx'
-import { IconeCheck } from '@/components/ui/icones'
-import { GRUPOS_DO_DIA, contar, grupoDoLead, porOrdemDoDia, porQueHoje, type GrupoDoDia, type TrabalhoDoDia } from '../lib/hoje'
+import { IconeCheck, IconeRepetir } from '@/components/ui/icones'
+import { DIAS_DO_PARTO_PERTO, GRUPOS_DO_DIA, contar, ehRecorrente, grupoDoLead, porOrdemDoDia, porQueHoje, type GrupoDoDia, type TrabalhoDoDia } from '../lib/hoje'
 import { emTrabalho, type Lead } from '../lib/leads'
 import { LinhaDoLead } from './LinhaDoLead'
 
@@ -52,12 +52,15 @@ export function MeuDia({
   // Quem só faz a repescagem não tem o que ver em "urgentes", e quem só vende não
   // tem repescagem: entra o grupo que faz parte da carteira.
   const grupos = GRUPOS_DO_DIA.filter(
-    (g) => falta[g.id] + feito[g.id] > 0 || leads.some((l) => emTrabalho(l) && grupoDoLead(l, hoje) === g.id),
+    (g) => falta[g.id] + feito[g.id] > 0 || leads.some((l) => emTrabalho(l) && !ehRecorrente(l) && grupoDoLead(l, hoje) === g.id),
   )
   const proximas = leads
     .filter((l) => trabalho.aFazer.has(l.id))
     .sort(porOrdemDoDia(trabalho.aFazer, hoje))
     .slice(0, PROXIMAS)
+  // Fora do número, em uma linha só: o parto distante não é trabalho de hoje.
+  const recorrentes = leads.filter((l) => trabalho.recorrentes.aFazer.has(l.id)).length
+  const recorrentesFeitos = leads.filter((l) => trabalho.recorrentes.feitos.has(l.id)).length
   const acabou = !carregando && falta.total === 0 && feito.total > 0
 
   return (
@@ -119,6 +122,10 @@ export function MeuDia({
         )}
       </div>
 
+      {!carregando && recorrentes + recorrentesFeitos > 0 && (
+        <Recorrentes falta={recorrentes} feito={recorrentesFeitos} ligado={!nome} />
+      )}
+
       {proximas.length > 0 && (
         <div className="border-t border-border">
           <h3 className="bg-muted/50 px-5 py-2 text-xs font-bold text-muted-foreground md:px-7">
@@ -155,6 +162,40 @@ export function MeuDia({
         </p>
       )}
     </section>
+  )
+}
+
+/**
+ * OS RECORRENTES DO DIA, à parte e sem cor (30/12/2026, o gestor: "que não polua o
+ * número de leads que ele tem que trabalhar").
+ */
+function Recorrentes({ falta, feito, ligado }: { falta: number; feito: number; ligado: boolean }) {
+  const conteudo = (
+    <>
+      <IconeRepetir className="size-4 flex-shrink-0 text-muted-foreground" />
+      <span className="min-w-0 flex-1">
+        <span className="block font-bold">
+          {falta === 0
+            ? 'Recorrentes de hoje feitos'
+            : `${falta} ${falta === 1 ? 'recorrente' : 'recorrentes'} para a mensagem de 10 em 10 dias`}
+          {feito > 0 && <span className="font-semibold text-concluido-tinta"> · {feito} já {feito === 1 ? 'feito' : 'feitos'}</span>}
+        </span>
+        <span className="block text-xs text-muted-foreground">
+          Parto a mais de {DIAS_DO_PARTO_PERTO} dias. Não entram no número de cima.
+        </span>
+      </span>
+    </>
+  )
+  const classe = 'flex min-h-14 items-center gap-3 border-t border-border px-5 py-2.5 text-sm md:px-7'
+  if (!ligado || falta === 0) return <div className={classe}>{conteudo}</div>
+  return (
+    <Link
+      to="/comercial/leads?grupo=recorrente"
+      className={clsx(classe, 'transition-colors outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-marca/40 focus-visible:ring-inset')}
+    >
+      {conteudo}
+      <span className="flex-shrink-0 font-semibold text-marca">Ver</span>
+    </Link>
   )
 }
 

@@ -3,8 +3,8 @@ import clsx from 'clsx'
 import { Avatar } from '@/components/ui/Avatar'
 import { Chevron, IconeCheck } from '@/components/ui/icones'
 import { useContatosDoDia, type ContatoDoDia, type PessoaDoComercial } from '../api/useLeads'
-import { contar, porExtenso, porOrdemDoDia, porQueHoje, type Contagem, type TrabalhoDoDia } from '../lib/hoje'
-import { ROTULO_RESULTADO, dataHoraCurta, ehMeu, estaAberto, nomeDoLead, type Lead } from '../lib/leads'
+import { DIAS_DO_PARTO_PERTO, contar, porExtenso, porOrdemDoDia, porQueHoje, type Contagem, type TrabalhoDoDia } from '../lib/hoje'
+import { ROTULO_RESULTADO, dataHoraCurta, ehMeu, estaAberto, nomeDoLead, porPrazo, type Lead } from '../lib/leads'
 import { DataProvavel, PilulaProximoPasso, PilulaSituacao } from './Pilulas'
 
 interface DiaDaPessoa {
@@ -12,6 +12,8 @@ interface DiaDaPessoa {
   nome: string
   aFazer: Lead[]
   feitos: Lead[]
+  /** As mensagens de dez em dez dias que faltam: fora do número. */
+  recorrentes: Lead[]
   falta: Contagem
   /** O último contato que ela registrou hoje. */
   ultimo: ContatoDoDia | undefined
@@ -69,7 +71,11 @@ export function DiaDoTime({
           id: p.id,
           nome: p.nome,
           aFazer,
-          feitos: leads.filter((l) => trabalho.feitos.has(l.id) && creditado(l) === p.id),
+          // Atendido é atendido: o recorrente que recebeu a mensagem também conta aqui.
+          feitos: leads.filter(
+            (l) => (trabalho.feitos.has(l.id) || trabalho.recorrentes.feitos.has(l.id)) && creditado(l) === p.id,
+          ),
+          recorrentes: meus.filter((l) => trabalho.recorrentes.aFazer.has(l.id)).sort(porPrazo),
           falta: contar(aFazer, trabalho.aFazer),
           ultimo: dela[0],
         }
@@ -128,7 +134,13 @@ export function DiaDoTime({
                   </span>
                   <span className="order-last col-span-4 min-w-0 md:order-none md:col-span-1">
                     <span className="flex justify-between gap-3 text-xs">
-                      <span className="truncate text-muted-foreground">{porExtenso(d.falta) || (total > 0 ? 'dia feito' : 'nada para hoje')}</span>
+                      <span className="truncate text-muted-foreground">{[
+                          porExtenso(d.falta) || (total > 0 ? 'dia feito' : 'nada para hoje'),
+                          d.recorrentes.length > 0 &&
+                            `fora da conta, ${d.recorrentes.length} ${d.recorrentes.length === 1 ? 'recorrente' : 'recorrentes'}`,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}</span>
                       <span className="flex-shrink-0 font-semibold text-concluido-tinta tabular-nums">
                         {d.feitos.length} {d.feitos.length === 1 ? 'atendido' : 'atendidos'}
                       </span>
@@ -230,6 +242,17 @@ function Detalhe({
           <Item key={l.id} lead={l} hoje={hoje} onAbrir={onAbrir} />
         ))}
       </Lista>
+      {dia.recorrentes.length > 0 && (
+        <Lista
+          titulo={`Recorrentes, fora da conta (${dia.recorrentes.length})`}
+          nota={`Parto a mais de ${DIAS_DO_PARTO_PERTO} dias: só a mensagem de 10 em 10 dias.`}
+          vazio=""
+        >
+          {dia.recorrentes.map((l) => (
+            <Item key={l.id} lead={l} hoje={hoje} onAbrir={onAbrir} />
+          ))}
+        </Lista>
+      )}
     </div>
   )
 }
