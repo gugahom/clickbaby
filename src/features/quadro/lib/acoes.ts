@@ -13,9 +13,10 @@ import { ROTULO_ETAPA, type CasoQuadro, type EtapaQuadro, type EtapaTipo } from 
 
 /**
  * "adm" não é valor do enum papel_sistema — é o conjunto dos papéis
- * administrativos, mesma definição de public.eh_adm() (migration 20260820090536).
+ * administrativos, mesma definição de public.eh_adm() (migration 20261231120001,
+ * que pôs o vendedor ao lado do comercial).
  */
-const PAPEIS_ADM = ['comercial', 'coordenacao', 'financeiro', 'gestao']
+const PAPEIS_ADM = ['comercial', 'vendedor', 'coordenacao', 'financeiro', 'gestao']
 
 /**
  * Espelha `eh_atendimento() or eh_adm()`, a guarda de `cancelar_caso`.

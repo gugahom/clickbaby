@@ -80,7 +80,7 @@ export const ROTULO_DO_GRUPO: Record<GrupoDeDestino, string> = {
  * `telasPadraoDoPapel`: o Quadro para todos, o Calendário para quem não é
  * fotógrafa, Despesas do financeiro e da gestão, Equipe e Relatórios da gestão.
  */
-export function destinosDe(telas: Set<Tela>, papel: string | undefined): Destino[] {
+export function destinosDe(telas: Set<Tela>): Destino[] {
   const destinos: Destino[] = []
 
   if (telas.has('quadro')) {
@@ -106,11 +106,10 @@ export function destinosDe(telas: Set<Tela>, papel: string | undefined): Destino
     })
   }
 
-  // O COMERCIAL NA BARRA É SÓ DA GESTÃO (18/11/2026, pedido do gestor: "a
-  // página comercial vai ficar na sidebar apenas para gestores, ela é uma NOVA
-  // PÁGINA"). Quem VENDE não chega por aqui: para o papel comercial ela é a
-  // página inteira, sem barra — ver `temPaginaPropriaDoComercial`.
-  if (telas.has('comercial') && papel === 'gestao') {
+  // O COMERCIAL NA BARRA É DE TODOS QUE TÊM A TELA (31/12/2026). De 18/11 a
+  // 30/12 era só da gestão, porque quem vende não tinha barra nenhuma; desde que
+  // quem vende também usa o Quadro, sem este item não haveria volta para o CRM.
+  if (telas.has('comercial')) {
     destinos.push({
       para: '/comercial',
       rotulo: 'Comercial',
@@ -206,15 +205,13 @@ export function agruparDestinos(destinos: Destino[]): {
 }
 
 /**
- * A PÁGINA PRÓPRIA DO COMERCIAL (18/11/2026, decisão do gestor). Para quem
- * vende — o papel `vendedor`, desde 30/12/2026, e o `comercial` —, o Comercial
- * não é mais um item da barra: é o sistema inteiro. Entrar leva direto a ele, não
- * há barra nem faixa de navegação, e a logo volta para lá.
+ * QUEM VENDE COMEÇA O DIA NO COMERCIAL (papéis `vendedor` e `comercial`): entrar
+ * no sistema leva direto a ele. É só a PORTA DE ENTRADA — ver `Inicio`.
  *
- * O pós-venda do relatório externo continua aberto pelo endereço, e volta para a
- * mão do vendedor quando entrar DENTRO do Comercial. Regra de TELA: a RLS não
- * muda.
+ * De 18/11 a 30/12/2026 o Comercial era o sistema inteiro dessas pessoas: sem
+ * barra, e todo caminho para o Quadro voltava para o CRM. A gestão pediu o Quadro
+ * e o Calendário de volta para elas (31/12/2026).
  */
-export function temPaginaPropriaDoComercial(telas: Set<Tela>, papel: string | undefined): boolean {
+export function comecaNoComercial(telas: Set<Tela>, papel: string | undefined): boolean {
   return (papel === 'vendedor' || papel === 'comercial') && telas.has('comercial')
 }

@@ -2467,15 +2467,22 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
   agenda), Leads (tabela com visões, filtros, ordem e página), Funil (colunas por situação; arrastar
   abre o MESMO gesto da ficha), Distribuição, e as "em breve" (Conversas, Agenda, Pós-venda, Vendas,
   Desempenho, Automações, Monte seu pacote), cada uma com a fase e, quando existe, o caminho de hoje.
-  **A FUNÇÃO VENDEDOR** (30/12/2026, pedido do gestor: "comercial ele abrange muita coisa", migration
-  `20261230200001`) é um `papel_sistema` à parte do `comercial`, com a tela Comercial de fábrica e
-  SÓ a parte da venda: leads, agenda, fechar, criar e editar caso, valor e contrato. Não entra em
-  `eh_adm()` — não cancela caso, não confirma entrega e não vê o Quadro. É permissão administrativa
-  como as outras, não tipo de pessoa (invariante 3.1). A listagem do time (`doComercial`) prefere
-  quem tem esta função.
-  **QUEM VENDE (papéis `vendedor` e `comercial`) TEM O CRM COMO O SISTEMA INTEIRO** (`temPaginaPropriaDoComercial`,
-  em `destinos.ts`): "/" leva a ele, o `AppShell` some com a navegação e a logo volta para o CRM. O
-  item "Comercial" na barra do Quadro é só da gestão, e a logo do CRM abre as outras áreas dela.
+  **A FUNÇÃO VENDEDOR É O COMERCIAL COM O NOME NAS LISTAS** (31/12/2026, pedido da gestão, migration
+  `20261231120001`): "praticamente um clone do comercial". Mesmas telas de fábrica (Quadro, Concluídos,
+  Calendário, Comercial) e mesmo poder (`eh_adm()` inclui `vendedor`; espelho em `PAPEIS_ADM`). O que ela
+  acrescenta é dizer QUEM VENDE: só ela entra nas listas, metas e ranking do CRM. Isto REVISA 30/12
+  (`20261230200001`), quando ela nasceu só com a tela Comercial e trocar alguém para Vendedor lhe tirava
+  o Quadro. A listagem do time (`doComercial`) prefere quem tem esta função. É permissão administrativa,
+  não tipo de pessoa (invariante 3.1).
+  **QUEM VENDE COMEÇA NO CRM, MAS NÃO FICA PRESO NELE** (31/12/2026). `comecaNoComercial` (em
+  `destinos.ts`) só desvia para o Comercial ao ENTRAR — abrir o endereço ou fazer login (`Inicio.tsx`);
+  F5, link de caso e o toque em "Quadro" ficam no Quadro. A barra do CRM tem "Ir para o Quadro" em cima
+  da conta, e "Comercial" está na barra lateral de todos que têm a tela. De 18/11 a 30/12 o CRM era o
+  sistema inteiro dessas pessoas, sem saída.
+  **A LENTE MEUS · EQUIPE É SÓ DE QUEM VENDE** (31/12/2026). A escolha fica no aparelho, e a gestão que
+  um dia tocou em "Meus" abria os Leads vazios, sem nenhuma aba de mês. Quem não vende vê sempre o time.
+  E o painel do gestor (`gestao`, em `crm/contexto.ts`) vale para a função Gestão OU a tela Equipe;
+  mudar meta, distribuição e vendas continua pedindo a tela Equipe, que é o que o banco confere.
   Os leads chegam UMA vez, no layout (`crm/contexto.ts`), e as páginas recortam — fila, tabela e
   funil não discordam. A ficha é uma GAVETA à direita que NÃO bloqueia a lista (`PainelDoLead`,
   `?lead=`): tocar em outro lead troca a ficha. A busca rápida (`PaletaDeComandos`) abre com Ctrl K,
@@ -2494,7 +2501,7 @@ mínimos auditados (`npm run seguranca`), e toda transição de estado por RPC �
   sempre — uma página, não duas — com três ajustes que só o CRM passa: `extras` (os RETORNOS
   combinados com os leads abertos, tipo de item `retorno`, na cor Flamingo e vermelhos quando
   vencem; seguem a lente Meus · Equipe), `onAbrirExtra` (tocar num retorno abre a ficha do lead) e
-  `semQuadro` (quem vende não tem o Quadro; o link "Abrir o caso no Quadro" sai do detalhe). O
+  `semQuadro` (quem não tem a tela Quadro; o link "Abrir o caso no Quadro" sai do detalhe). O
   Calendário da barra lateral continua igual: sem `extras`, o tipo "retorno" nem aparece no filtro.
   As referências (Pipedrive, Close, HubSpot, Attio, Twenty, Kommo) e o que veio de cada uma estão no
   doc; o "app dashboard shell" que o gestor mandou é referência de ESTRUTURA, feito com as peças da

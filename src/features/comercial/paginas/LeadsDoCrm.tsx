@@ -4,7 +4,6 @@ import clsx from 'clsx'
 import { FiltrosDeBusca } from '@/components/ui/FiltrosDeBusca'
 import { Chevron, IconeConversa, IconeOrdenar } from '@/components/ui/icones'
 import { iniciais } from '@/lib/iniciais'
-import { useTelas } from '@/features/auth/telas'
 import { AbasDeMes, PlacarDoMes } from '../components/AbasDeMes'
 import { FilaDeHoje } from '../components/FilaDeHoje'
 import { LinhaDoLead } from '../components/LinhaDoLead'
@@ -183,9 +182,8 @@ function valorDaColuna(l: Lead, c: Coluna): string | null {
  * cabem em 375px.
  */
 export function LeadsDoCrm() {
-  const { visiveis, trabalho, veRepescagem, carregando, escopo, hoje, comercial, leadAberto, abrirLead, registrarContato } =
+  const { visiveis, trabalho, veRepescagem, gestao: comNumeros, carregando, escopo, hoje, comercial, leadAberto, abrirLead, registrarContato } =
     useCrm()
-  const comNumeros = useTelas().has('equipe')
   const [params, setParams] = useSearchParams()
   const daUrl = VISOES.find((v) => v.id === params.get('visao'))
   // Nula = a fila de hoje.

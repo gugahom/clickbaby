@@ -1,4 +1,4 @@
-import { NavLink, useNavigate } from 'react-router'
+import { Link, NavLink, useNavigate } from 'react-router'
 import clsx from 'clsx'
 import { Avatar } from '@/components/ui/Avatar'
 import { Dropdown } from '@/components/ui/Dropdown'
@@ -7,6 +7,7 @@ import {
   Chevron,
   IconeCaneta,
   IconeExpandir,
+  IconeKanban,
   IconeRecolher,
   IconeSair,
   IconeX,
@@ -15,7 +16,7 @@ import { useAuth } from '@/features/auth/contexto'
 import { useTelas } from '@/features/auth/telas'
 import { ROTULO_PAPEL } from '@/features/equipe/lib/apresentacao'
 import { useUrlDaFoto } from '@/features/perfil/api/useFotoDePerfil'
-import { destinosDe, temPaginaPropriaDoComercial } from '@/app/layout/destinos'
+import { destinosDe } from '@/app/layout/destinos'
 import { GRUPOS_DO_CRM, caminhoDaPagina, paginaVisivel, type PaginaDoCrm } from './navegacao'
 
 /**
@@ -28,9 +29,9 @@ import { GRUPOS_DO_CRM, caminhoDaPagina, paginaVisivel, type PaginaDoCrm } from 
  * escolha fica no aparelho). No celular ela é uma GAVETA que o botão do
  * cabeçalho abre — barra lateral fixa não cabe na largura de um celular.
  *
- * A MARCA É UM ATALHO só para quem tem outras áreas (a gestão): ela abre a
- * lista do resto do sistema. Para quem vende, o CRM é o sistema inteiro
- * (`temPaginaPropriaDoComercial`), e a marca é só a marca.
+ * A SAÍDA PARA O RESTO DO SISTEMA tem duas portas: "Ir para o Quadro", escrito em
+ * cima da conta (31/12/2026: quem vende também usa o Quadro, e a marca sozinha não
+ * diz que abre nada), e a MARCA, que lista todas as outras telas da pessoa.
  */
 export function BarraDoCrm({
   modo,
@@ -50,7 +51,8 @@ export function BarraDoCrm({
   contagens: Record<string, number>
 }) {
   const estreita = modo === 'trilho' && recolhida
-  const gestao = useTelas().has('equipe')
+  const telas = useTelas()
+  const gestao = telas.has('equipe')
 
   return (
     <div className="flex h-full flex-col text-white">
@@ -84,6 +86,23 @@ export function BarraDoCrm({
           </div>
         ))}
       </nav>
+
+      {telas.has('quadro') && (
+        <div className={clsx('flex-shrink-0 border-t border-white/10 py-2', estreita ? 'px-2.5' : 'px-3')}>
+          <Link
+            to="/"
+            title={estreita ? 'Ir para o Quadro' : undefined}
+            className={clsx(
+              'flex items-center gap-2.5 rounded-lg text-sm font-semibold text-white/85 transition-colors outline-none hover:bg-white/8 hover:text-white focus-visible:ring-2 focus-visible:ring-white/60',
+              modo === 'gaveta' ? 'h-11' : 'h-9',
+              estreita ? 'justify-center' : 'px-2.5',
+            )}
+          >
+            <IconeKanban className="size-[18px] flex-shrink-0" />
+            <span className={clsx(estreita && 'sr-only')}>Ir para o Quadro</span>
+          </Link>
+        </div>
+      )}
 
       <Conta estreita={estreita} fixa={fixa ?? !estreita} modo={modo} onAlternar={onAlternar} />
     </div>
@@ -179,12 +198,8 @@ function ItemDaBarra({
  * a palavra inteira não cabe em 4rem e cortada vira mancha.
  */
 function Marca({ estreita, modo, onFechar }: { estreita: boolean; modo: 'trilho' | 'gaveta'; onFechar: () => void }) {
-  const { pessoa } = useAuth()
-  const telas = useTelas()
   const navegar = useNavigate()
-  const outras = temPaginaPropriaDoComercial(telas, pessoa?.papelSistema)
-    ? []
-    : destinosDe(telas, pessoa?.papelSistema).filter((d) => d.para !== '/comercial')
+  const outras = destinosDe(useTelas()).filter((d) => d.para !== '/comercial')
 
   const desenho = (
     <span className={clsx('flex min-w-0 items-center gap-2', estreita && 'justify-center')}>

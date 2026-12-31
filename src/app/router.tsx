@@ -57,7 +57,7 @@ export const router = createBrowserRouter(
             // `RotaDaTela` e a migration 20260930232424.
             {
               element: <RotaDaTela tela="quadro" />,
-              // Quem vende entra direto no Comercial — a página dele.
+              // Quem vende começa no Comercial — ver `Inicio`.
               children: [{ index: true, element: <Inicio /> }],
             },
             // O perfil é de qualquer pessoa logada — inclusive, e sobretudo,

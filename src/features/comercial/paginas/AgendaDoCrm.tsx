@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useRelogioDeMinuto } from '@/lib/useRelogio'
+import { useTelas } from '@/features/auth/telas'
 import { CalendarioPage } from '@/features/calendario/CalendarioPage'
 import type { ItemDoCalendario } from '@/features/calendario/api/useCalendario'
 import { emBrasilia } from '@/features/calendario/lib/datas'
@@ -23,6 +24,7 @@ import { estaAberto, nomeDoLead, type Lead } from '../lib/leads'
  */
 export function AgendaDoCrm() {
   const { visiveis, abrirLead } = useCrm()
+  const temQuadro = useTelas().has('quadro')
   // O relógio de minuto do Quadro: um retorno que vence com a página aberta fica
   // vermelho sozinho, sem recarregar.
   const relogio = useRelogioDeMinuto()
@@ -41,7 +43,7 @@ export function AgendaDoCrm() {
       onAbrirExtra={(item) => {
         if (item.leadId) abrirLead(item.leadId)
       }}
-      semQuadro
+      semQuadro={!temQuadro}
     />
   )
 }

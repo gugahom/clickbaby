@@ -34,18 +34,16 @@ import { diaCurto, ehMeu, incompleto, noHistorico, semVendedor } from '../lib/le
  *     dessa pessoa, como ela o vê.
  *
  * Embaixo, igual para os dois: as metas em R$, a semana dia a dia e o ranking (o
- * desenho de 01/12/2026). A gestão é quem tem a tela Equipe — a mesma que define as
- * metas.
+ * desenho de 01/12/2026). Quem é da gestão: `gestao`, em `crm/contexto.ts`.
  */
 const TODOS = 'todos'
 
 export function InicioDoCrm() {
   const { pessoa } = useAuth()
-  const telas = useTelas()
-  const gestao = telas.has('equipe')
-  const { leads, trabalho, pessoas, comercial, hoje, carregando, erro, abrirLead, registrarContato } = useCrm()
+  const podeConferir = useTelas().has('equipe')
+  const { gestao, leads, trabalho, pessoas, comercial, hoje, carregando, erro, abrirLead, registrarContato } = useCrm()
   const metas = useMetas()
-  const paraConferir = useVendasParaConferir(gestao).data?.length ?? 0
+  const paraConferir = useVendasParaConferir(podeConferir).data?.length ?? 0
 
   const [escolhido, setEscolhido] = useState<string>(TODOS)
   const alvo = gestao ? escolhido : (pessoa?.id ?? TODOS)

@@ -64,7 +64,7 @@ import { TIPOS } from './lib/estilos'
  * A AGENDA DO CRM É ESTA MESMA PÁGINA (24/11/2026, fase B3), com três ajustes
  * que só o CRM passa: `extras` (os retornos combinados com os leads, que não
  * vêm do banco do calendário), `onAbrirExtra` (tocar num retorno abre a ficha do
- * lead, não o detalhe de caso) e `semQuadro` (quem vende não tem o Quadro).
+ * lead, não o detalhe de caso) e `semQuadro` (quem não tem a tela Quadro).
  * Uma página e não duas: a próxima mudança no calendário vale para os dois.
  */
 export interface AjustesDoCalendario {

@@ -1,8 +1,8 @@
 -- pgTAP: o papel vendedor, a linha do tempo do lead, o crédito da repescagem e a
 -- conferência das vendas (migrations 20261230200001 e 20261230200002).
 --
---   P1 — o vendedor tem só a tela Comercial, e não é adm.
---   P2 — ele cria e edita o caso e responde o termo; não cancela nem confirma entrega.
+--   P1 — o vendedor tem as telas e o poder do comercial (20261231120001), e não os da gestão.
+--   P2 — ele cria, edita e cancela o caso e responde o termo.
 --   T1 — a fase muda NA DPP: até o dia dela é venda; os 10 dias seguintes, repescagem; depois, histórico.
 --   T2 — o prazo vencido antes da DPP é urgente, e continua do vendedor.
 --   T3 — o retorno combinado segura o lead até o dia dele.
@@ -76,14 +76,19 @@ end;
 $$;
 
 -- P1
-select is(public.telas_padrao_do_papel('vendedor'), array['comercial']::public.tela[], 'P1: o vendedor vê só o CRM');
+select is(
+  public.telas_padrao_do_papel('vendedor'),
+  public.telas_padrao_do_papel('comercial'),
+  'P1: o vendedor tem as mesmas telas do comercial'
+);
 select is(
   public.telas_padrao_do_papel('comercial'),
   array['quadro', 'concluidos', 'calendario', 'comercial']::public.tela[],
   'P1: o comercial continua como era'
 );
 select pg_temp.como('Hospital VT');
-select ok(not public.eh_adm() and not public.eh_atendimento(), 'P1: o vendedor não é adm nem atendimento');
+select ok(public.eh_adm() and not public.eh_atendimento(), 'P1: o vendedor é adm, como o comercial');
+select ok(not public.tem_tela('equipe') and not public.tem_tela('relatorios'), 'P1: e não ganha as telas da gestão');
 
 -- P2
 select lives_ok(
@@ -99,13 +104,9 @@ select lives_ok(
   $$ select public.registrar_termo(pg_temp.caso('MAE CASO VT'), 'sem_contrato') $$,
   'P2: e responde o termo, que é um campo do mesmo formulário'
 );
-select throws_ok(
-  $$ select public.cancelar_caso(pg_temp.caso('MAE CASO VT'), 'desistiu') $$, null, null,
-  'P2: mas não cancela'
-);
-select throws_ok(
-  $$ select public.confirmar_entrega(pg_temp.caso('MAE CASO VT')) $$, null, null,
-  'P2: nem confirma a entrega'
+select lives_ok(
+  $$ select public.cancelar_caso(pg_temp.caso('MAE CASO VT'), 'desistiu') $$,
+  'P2: e cancela, como o comercial'
 );
 
 -- T1 e T2 — os leads em cada ponto da linha do tempo

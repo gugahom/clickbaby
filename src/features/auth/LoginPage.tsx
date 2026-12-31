@@ -44,7 +44,7 @@ export function LoginPage() {
   const [erro, setErro] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
 
-  if (!carregando && session) return <Navigate to="/" replace />
+  if (!carregando && session) return <Navigate to="/" replace state={{ entrada: true }} />
 
   async function entrar(e: FormEvent) {
     e.preventDefault()
