@@ -716,9 +716,13 @@ Rode as duas **depois de todo `db push` que toque schema**.
   velha por dias — foi o que fez a TV não abrir o dia novo em 10/12 e o gestor não achar no CRM, em
   18/12, o que já estava no ar. `lib/versaoNova.ts` relê o `index.html` (a cada 5 min e quando a aba
   volta à frente, no máximo uma vez por minuto) e compara o arquivo principal com o desta aba; mudou,
-  `AvisoDeVersaoNova` (montado em `main.tsx`, vale em toda tela) pede "Atualizar". NÃO recarrega
-  sozinho quem está usando — perderia o formulário pela metade —, MENOS no modo TV, que ninguém toca,
-  e mesmo ali não com diálogo aberto ou campo em foco. Só em produção.
+  `AvisoDeVersaoNova` (montado em `main.tsx`, vale em toda tela) pede "Atualizar". **A PÁGINA PARADA RECARREGA SOZINHA**
+  (31/12/2026): dois minutos sem toque, ou a aba escondida, e ela se atualiza; quem está usando vê o
+  aviso, e "Agora não" o cala por 30 minutos, não para sempre. Nunca com diálogo aberto, campo em foco ou
+  algo digitado, e no máximo uma vez a cada dez minutos. Antes só o modo TV fazia isso, e o gestor passou
+  um dia com a fila antiga do CRM (360 leads "para hoje", contra uns 110 da regra nova). A versão da aba
+  (a hora do build, `lib/versao.ts`) aparece no pé do Início do CRM e do Perfil: é o que pedir num print.
+  Só em produção.
 - Realtime via canais do Supabase no Quadro e na Fila.
 - Mobile-first. O layout desktop é a adaptação, não o contrário.
 - Tema escuro obrigatório — metade da operação é noturna.
