@@ -23,8 +23,8 @@ let ultimoToque = Date.now()
  *
  * A PÁGINA PARADA SE ATUALIZA SOZINHA (31/12/2026). Até aqui só o modo TV fazia
  * isso; o resto dependia de alguém tocar em "Atualizar", e "Agora não" calava o
- * aviso até a aba fechar. O gestor passou um dia inteiro com a fila antiga do CRM
- * (360 leads "para hoje", quando a regra nova já dava um terço disso). Agora, dois
+ * aviso até a aba fechar. Em 31/12 a gestão viu 360 leads "para hoje", número que
+ * só a fila antiga do CRM dá: provável aba velha, não confirmado. Agora, dois
  * minutos sem ninguém tocar bastam — e quem volta a uma aba esquecida já a
  * encontra nova.
  *
