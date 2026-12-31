@@ -5,6 +5,7 @@ import { Avatar } from '@/components/ui/Avatar'
 import { Dropdown } from '@/components/ui/Dropdown'
 import { Chevron } from '@/components/ui/icones'
 import { FUSO } from '@/lib/formato'
+import { VERSAO } from '@/lib/versao'
 import { useAuth } from '@/features/auth/contexto'
 import { useTelas } from '@/features/auth/telas'
 import {
@@ -183,6 +184,7 @@ export function InicioDoCrm() {
           onEscolher={gestao ? (id) => setEscolhido(id) : undefined}
         />
       </div>
+      <p className="mt-6 text-center text-xs text-muted-foreground">Versão de {VERSAO}</p>
     </div>
   )
 }
@@ -196,7 +198,9 @@ function Pendencias({ itens }: { itens: { para: string; n: number; um: string; v
   const comAlgo = itens.filter((i) => i.n > 0)
   if (comAlgo.length === 0) return null
   return (
-    <ul className="mt-3 flex flex-wrap gap-2">
+    <ul className="mt-3 flex flex-wrap items-center gap-2">
+      {/* Sem o rótulo, "246 leads no histórico" logo abaixo do dia lia como trabalho de hoje. */}
+      <li className="text-sm font-semibold">Fora do trabalho de hoje:</li>
       {comAlgo.map((i) => (
         <li key={i.para}>
           <Link

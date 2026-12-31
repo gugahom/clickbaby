@@ -1,3 +1,4 @@
+import { VERSAO } from '@/lib/versao'
 import { useRef, useState } from 'react'
 import clsx from 'clsx'
 import { Avatar } from '@/components/ui/Avatar'
@@ -82,6 +83,7 @@ export function PerfilPage() {
           </section>
 
           <TrocarSenha email={email} />
+          <p className="text-center text-xs text-muted-foreground">Versão de {VERSAO}</p>
         </div>
       </div>
     </div>

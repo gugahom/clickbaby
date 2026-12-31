@@ -147,6 +147,8 @@ export default defineConfig(({ command, mode }) => {
 
   return {
     base: BASE,
+    // A hora do build, que a tela mostra como "versão" -- ver src/lib/versao.ts.
+    define: { __FEITO_EM__: JSON.stringify(new Date().toISOString()) },
     ...(Number.isInteger(porta) && porta > 0
       ? { server: { port: porta, strictPort: true } }
       : {}),
