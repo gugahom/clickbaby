@@ -103,7 +103,7 @@ export function CabecalhoDoCrm({
         <button
           type="button"
           onClick={onNovoLead}
-          className="inline-flex size-11 items-center justify-center gap-1.5 rounded-full bg-marca text-sm font-bold text-white shadow-cartao transition-colors hover:bg-marca-forte md:h-9 md:w-auto md:px-4"
+          className="inline-flex size-11 flex-shrink-0 items-center justify-center gap-1.5 rounded-full bg-marca text-sm font-bold whitespace-nowrap text-white shadow-cartao transition-colors hover:bg-marca-forte md:h-9 md:w-auto md:px-4"
         >
           <IconeAdicionar className="size-4" />
           <span className="sr-only md:not-sr-only">Novo lead</span>

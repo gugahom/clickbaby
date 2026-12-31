@@ -23,6 +23,12 @@ export interface ContextoDoCrm {
   todosOsLeads: Lead[]
   /** Vê a repescagem e o histórico: quem a faz, ou a gestão. */
   veRepescagem: boolean
+  /**
+   * Acompanha o time: vê os números da carteira inteira e o dia de cada vendedor. É a
+   * função Gestão ou a tela Equipe. MUDAR meta, distribuição e vendas continua
+   * pedindo a tela Equipe, que é o que o banco confere.
+   */
+  gestao: boolean
   /** O que falta atender hoje e o que já foi atendido, do time inteiro (30/12/2026). */
   trabalho: TrabalhoDoDia
   /** Os da lente escolhida — "Meus" ou "Equipe". */

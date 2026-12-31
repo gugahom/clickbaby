@@ -83,7 +83,8 @@ export function CrmLayout() {
 
   // COM QUEM CADA LEAD ESTÁ. A marca da repescagem vem da lista de pessoas, e não
   // da sessão: a gestão marca alguém e a fila muda sem ninguém recarregar.
-  const gestao = useTelas().has('equipe')
+  const podeConferir = useTelas().has('equipe')
+  const gestao = podeConferir || pessoa?.papelSistema === 'gestao'
   const quemFaz = useMemo(() => pessoas.filter((p) => p.fazRepescagem && p.podeReceber), [pessoas])
   const quemVende = useMemo(() => new Set(pessoas.filter((p) => p.podeReceber).map((p) => p.id)), [pessoas])
   const todosOsLeads = useMemo(() => comDono(doBanco ?? [], quemFaz, quemVende), [doBanco, quemFaz, quemVende])
@@ -105,7 +106,11 @@ export function CrmLayout() {
   // Sem escolha guardada: quem vende abre nos "Meus"; a gestão, na Equipe — é o
   // que os cartões do Início dela contam, e a lista tem que dar o mesmo número.
   const temCarteira = leads.some((l) => emTrabalho(l) && meu(l))
-  const escopo: Escopo = escopoEscolhido ?? (temCarteira && !gestao ? 'meus' : 'equipe')
+  // QUEM NÃO VENDE NÃO TEM "MEUS" (31/12/2026): sem carteira a lente só esvazia a
+  // página, meses inclusive. Bastava ter tocado nela um dia para a gestão abrir os
+  // Leads sem nenhuma aba de mês, porque a escolha fica guardada no aparelho.
+  const vende = pessoas.some((p) => p.id === pessoa?.id && p.podeReceber)
+  const escopo: Escopo = !vende ? 'equipe' : (escopoEscolhido ?? (temCarteira && !gestao ? 'meus' : 'equipe'))
   const visiveis = useMemo(() => (escopo === 'meus' ? leads.filter(meu) : leads), [escopo, leads, meu])
 
   const leadAberto = params.get('lead')
@@ -151,7 +156,7 @@ export function CrmLayout() {
     return () => window.removeEventListener('keydown', aoTeclar)
   }, [])
 
-  const { data: paraConferir } = useVendasParaConferir(gestao)
+  const { data: paraConferir } = useVendasParaConferir(podeConferir)
   const contagens = useMemo(
     () => ({
       // A fila de hoje mora na página de Leads desde 01/12/2026: o número ao
@@ -165,12 +170,13 @@ export function CrmLayout() {
   const pagina = paginaDoCaminho(pathname)
   // A lente Meus · Equipe é das listas. O Início tem o filtro de vendedor dele, e
   // as páginas de Ajustes não são de carteira.
-  const mostrarEscopo = Boolean(pagina && !pagina.emBreve && !['', 'configuracoes', 'importar', 'metas', 'conferir'].includes(pagina.id))
+  const mostrarEscopo = Boolean(vende && pagina && !pagina.emBreve && !['', 'configuracoes', 'importar', 'metas', 'conferir'].includes(pagina.id))
 
   const ctx: ContextoDoCrm = {
     leads,
     todosOsLeads,
     veRepescagem,
+    gestao,
     trabalho,
     visiveis,
     // Sem as pessoas não se sabe quem faz a repescagem: mostrar antes piscaria a

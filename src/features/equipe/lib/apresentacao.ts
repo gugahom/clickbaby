@@ -94,7 +94,8 @@ export const ROTULO_PAPEL: Record<string, string> = {
 export const PAPEIS: { id: PapelSistema; rotulo: string }[] = [
   { id: 'operador', rotulo: 'Fotógrafo(a)' },
   { id: 'atendimento', rotulo: 'Atendimento' },
-  // Só a venda, só o CRM (30/12/2026): `comercial` abrange mais que vender.
+  // Pode o mesmo que o Comercial, e é quem aparece nas listas de venda do CRM
+  // (31/12/2026).
   { id: 'vendedor', rotulo: 'Vendedor(a)' },
   { id: 'comercial', rotulo: 'Comercial' },
   { id: 'coordenacao', rotulo: 'Coordenação' },

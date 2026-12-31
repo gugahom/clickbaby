@@ -149,8 +149,8 @@ GRANT só de SELECT para `authenticated` (escrita só por RPC); entradas no
 ## 4. O CRM — `/quadro/comercial`
 
 **A meta (18/11/2026, do gestor): um CRM PREMIUM.** Não é uma aba do Quadro: é uma página própria,
-com barra, cabeçalho e busca dela. Para quem tem a função Vendedor ou Comercial é o sistema inteiro (entra direto
-nele, sem a barra do Quadro); para a gestão, um item da barra lateral, e a logo do CRM leva de volta
+com barra, cabeçalho e busca dela. Quem tem a função Vendedor ou Comercial começa nele ao entrar, e desde
+31/12/2026 tem também o Quadro e o Calendário ("Ir para o Quadro", na barra do CRM); para a gestão, um item da barra lateral, e a logo do CRM leva de volta
 às outras áreas.
 
 ### As referências (pesquisadas em 18/11) e o que cada uma deu
